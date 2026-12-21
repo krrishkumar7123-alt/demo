@@ -70,7 +70,7 @@ function drawWordCanvas(
   color: string,
 ): { canvas: HTMLCanvasElement; widthPx: number; heightPx: number } {
   const fontSize = 112;
-  const strokeHalf = 4.5;
+  const strokeHalf = 6.2;
   const padX = 28;
   const padY = 24;
   const fontSpec = `900 ${fontSize}px "Unbounded", system-ui, sans-serif`;

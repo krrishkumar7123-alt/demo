@@ -372,12 +372,12 @@ export const WORD_SPIRAL_FRAG = /* glsl */ `
     }
 
     float depthT = clamp((vDepth + 1.0) * 0.5, 0.0, 1.0);
-    float helixLight = mix(0.32, 1.12, depthT);
-    // Keep resting floating words crisp at their target opacity (0.35-0.50) without double-dimming RGB
-    float floatLight = mix(0.9, 1.08, depthT);
+    float helixLight = mix(0.45, 1.15, depthT);
+    // Keep resting floating words clearly legible on dark/AMOLED phone screens behind the logo
+    float floatLight = mix(1.0, 1.15, depthT);
     float light = mix(floatLight, helixLight, vWrap);
 
-    float helixFade = mix(0.26, 1.0, smoothstep(-0.3, 0.45, vFacing));
+    float helixFade = mix(0.32, 1.0, smoothstep(-0.3, 0.45, vFacing));
     float floatAlpha = uFloatOpacity * uFloatReveal;
     float fade = mix(floatAlpha, helixFade, vWrap);
 
@@ -385,9 +385,9 @@ export const WORD_SPIRAL_FRAG = /* glsl */ `
     float alpha = tex.a * fade * explodeAlpha * uDim;
     if (alpha < 0.015) discard;
 
-    // wordTextures uses premultiplyAlpha: false + OGL default SRC_ALPHA/ONE_MINUS_SRC_ALPHA,
-    // so output straight RGB (never multiply RGB by alpha here or resting 0.42 opacity squares to 0.18!)
-    gl_FragColor = vec4(tex.rgb * light, alpha);
+    // Premultiplied Porter-Duff Over output (paired with gl.ONE, gl.ONE_MINUS_SRC_ALPHA on wordProgram)
+    // so transparent WebGL canvas compositing matches exact single alpha on every mobile GPU.
+    gl_FragColor = vec4(tex.rgb * light * alpha, alpha);
   }
 `;
 

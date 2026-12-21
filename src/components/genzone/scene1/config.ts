@@ -139,7 +139,7 @@ export const DEFAULT_SCENE1_CONFIG: Scene1Config = {
   },
   assembly: {
     durationMs: 2800,
-    repeatDurationMs: 600,
+    repeatDurationMs: 2800,
     skipDurationMs: 300,
     logoCrossfadeMs: 400,
     edgeDustRatio: 0.2,
@@ -152,8 +152,8 @@ export const DEFAULT_SCENE1_CONFIG: Scene1Config = {
     enterEnd: 0.28,
     floating: {
       enabled: true,
-      opacityMin: 0.38,
-      opacityMax: 0.5,
+      opacityMin: 0.56,
+      opacityMax: 0.74,
       driftLoopSec: 20,
       staggerMs: 80,
       fadeInMs: 500,

@@ -206,6 +206,7 @@ interface WordMeshSlot {
   strand: Scene1StrandConfig;
   wordIndex: number;
   wordsOnStrand: number;
+  variant: "solid" | "outline";
   aspect: number;
   phase: number;
   slotRank: number;
@@ -504,7 +505,7 @@ export async function mountScene1Engine(
       if (slotIdx !== undefined) visibleMap.set(slotIdx, rank);
     }
 
-    const baseRestScreenH = (vw < 640 ? 0.032 : isNarrow ? 0.036 : 0.042) * visH;
+    const baseRestScreenH = (vw < 640 ? 0.036 : isNarrow ? 0.038 : 0.044) * visH;
     const rng = mulberry32(0x9a37b1);
     const opMin = cfg.spiral.floating.opacityMin;
     const opMax = cfg.spiral.floating.opacityMax;
@@ -575,9 +576,10 @@ export async function mountScene1Engine(
       slot.arcOffset = [perpX * arcBoost * sideSign, perpY * arcBoost * sideSign, 0.42];
       slot.floatRank = floatRank ?? -1;
       if (floatRank !== undefined && cfg.spiral.floating.enabled) {
-        // Deeper words subtly dimmer inside [opacityMin..opacityMax]
+        // Deeper words subtly dimmer inside [opacityMin..opacityMax]; boost thin outline strokes for mobile legibility
         const depthNorm = clamp((zRest + 1.8) / 0.85, 0, 1);
-        slot.floatOpacity = opMin + (opMax - opMin) * (0.25 + 0.75 * depthNorm);
+        const baseOp = opMin + (opMax - opMin) * (0.3 + 0.7 * depthNorm);
+        slot.floatOpacity = slot.variant === "outline" ? Math.min(0.95, baseOp + 0.2) : baseOp;
       } else {
         slot.floatOpacity = 0;
       }
@@ -1079,6 +1081,8 @@ export async function mountScene1Engine(
           cb.onFallback?.("word-shader-compile-failed");
           return;
         }
+        // Standard premultiplied Porter-Duff Over matches Renderer({ alpha: true }) compositing
+        program.setBlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         const mesh = new Mesh(gl, { geometry: ribbonGeo, program });
         mesh.renderOrder = 2;
         mesh.setParent(scene);
@@ -1089,6 +1093,7 @@ export async function mountScene1Engine(
           strand,
           wordIndex: wIdx,
           wordsOnStrand: uniqueCount,
+          variant: entry.variant,
           aspect: entry.aspect,
           phase: sIdx * 1.7 + wIdx * 0.9,
           slotRank: wordSlots.length,
