@@ -1,0 +1,1111 @@
+/*
+ * From Uiverse.io by Praashoo7 - https://uiverse.io/Praashoo7/fat-horse-65
+ * MIT License, Copyright (c) Praashoo7 (Prashant)
+ *
+ * All class names scoped with `.s2tv-` to avoid colliding with global project styles.
+ * Prepared for Scene 2 Phase 2: supports a live `children` screen slot with optional static/color-bars fallback.
+ */
+
+.s2tv-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30em;
+  max-width: 100%;
+  height: auto;
+  position: relative;
+}
+
+.s2tv-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4em;
+  position: relative;
+}
+
+.s2tv-antenna {
+  position: relative;
+  width: 5em;
+  height: 5em;
+  border-radius: 50%;
+  border: 2px solid #000000;
+  background-color: #f27405;
+  margin-bottom: -6em;
+  margin-left: 0;
+  z-index: 0;
+}
+
+.s2tv-antenna-shadow {
+  position: absolute;
+  background-color: transparent;
+  width: 50px;
+  height: 56px;
+  margin-left: 1.68em;
+  border-radius: 45%;
+  transform: rotate(140deg);
+  border: 4px solid transparent;
+  box-shadow:
+    inset 0 16px #a85103,
+    inset 0 16px 1px 1px #a85103;
+}
+
+.s2tv-antenna::after {
+  content: "";
+  position: absolute;
+  margin-top: -9.4em;
+  margin-left: 0.4em;
+  transform: rotate(-25deg);
+  width: 1em;
+  height: 0.5em;
+  border-radius: 50%;
+  background-color: #f69e50;
+}
+
+.s2tv-antenna::before {
+  content: "";
+  position: absolute;
+  margin-top: 0.2em;
+  margin-left: 1.25em;
+  transform: rotate(-20deg);
+  width: 1.5em;
+  height: 0.8em;
+  border-radius: 50%;
+  background-color: #f69e50;
+}
+
+.s2tv-a1 {
+  position: relative;
+  top: -102%;
+  left: -130%;
+  width: 12em;
+  height: 5.5em;
+  border-radius: 50px;
+  background-image: linear-gradient(#171717, #171717, #353535, #353535, #171717);
+  transform: rotate(-29deg);
+  clip-path: polygon(50% 0%, 49% 100%, 52% 100%);
+}
+
+.s2tv-a1d {
+  position: relative;
+  top: -211%;
+  left: -35%;
+  transform: rotate(45deg);
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  border: 2px solid #000000;
+  background-color: #979797;
+  z-index: 2;
+}
+
+.s2tv-a2 {
+  position: relative;
+  top: -210%;
+  left: -10%;
+  width: 12em;
+  height: 4em;
+  border-radius: 50px;
+  background-color: #171717;
+  background-image: linear-gradient(#171717, #171717, #353535, #353535, #171717);
+  margin-right: 5em;
+  clip-path: polygon(47% 0, 47% 0, 34% 34%, 54% 25%, 32% 100%, 29% 96%, 49% 32%, 30% 38%);
+  transform: rotate(-8deg);
+}
+
+.s2tv-a2d {
+  position: relative;
+  top: -294%;
+  left: 94%;
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  border: 2px solid #000000;
+  background-color: #979797;
+  z-index: 2;
+}
+
+.s2tv-tv {
+  position: relative;
+  z-index: 2;
+  width: 17em;
+  height: 9em;
+  margin-top: 3em;
+  border-radius: 15px;
+  background-color: #d36604;
+  display: flex;
+  justify-content: center;
+  border: 2px solid #1d0e01;
+  box-shadow: inset 0.2em 0.2em #e69635;
+}
+
+.s2tv-tv::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 15px;
+  background:
+    repeating-radial-gradient(#d36604 0 0.0001%, #00000070 0 0.0002%) 50% 0 / 2500px 2500px,
+    repeating-conic-gradient(#d36604 0 0.0001%, #00000070 0 0.0002%) 60% 60% / 2500px 2500px;
+  background-blend-mode: difference;
+  opacity: 0.09;
+}
+
+.s2tv-curve-svg {
+  position: absolute;
+  margin-top: 0.25em;
+  margin-left: -0.25em;
+  height: 12px;
+  width: 12px;
+  pointer-events: none;
+}
+
+.s2tv-display-div {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  border-radius: 15px;
+  box-shadow: 3.5px 3.5px 0 #e69635;
+  position: relative;
+  z-index: 2;
+}
+
+.s2tv-screen-out {
+  width: auto;
+  height: auto;
+  border-radius: 10px;
+}
+
+.s2tv-screen-out1 {
+  width: 11em;
+  height: 7.75em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+}
+
+.s2tv-screen-slot {
+  position: relative;
+  width: 13em;
+  height: 7.85em;
+  border: 2px solid #1d0e01;
+  border-radius: 10px;
+  background-color: #08080c;
+  overflow: hidden;
+  z-index: 4;
+}
+
+.s2tv-screen-static {
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  background:
+    repeating-radial-gradient(#000 0 0.0001%, #ffffff 0 0.0002%) 50% 0 / 2500px 2500px,
+    repeating-conic-gradient(#000 0 0.0001%, #ffffff 0 0.0002%) 60% 60% / 2500px 2500px;
+  background-blend-mode: difference;
+  animation: s2tv-noise 0.2s infinite alternate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: #252525;
+  letter-spacing: 0.15em;
+  text-align: center;
+}
+
+.s2tv-screen-bars {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  background: linear-gradient(
+    to right,
+    #002fc6 0%,
+    #002bb2 14.2857%,
+    #3a3a3a 14.2857%,
+    #303030 28.5714%,
+    #ff0afe 28.5714%,
+    #f500f4 42.8571%,
+    #6c6c6c 42.8571%,
+    #626262 57.1428%,
+    #0affd9 57.1428%,
+    #00f5ce 71.4285%,
+    #3a3a3a 71.4285%,
+    #303030 85.7142%,
+    white 85.7142%,
+    #fafafa 100%
+  );
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.s2tv-screen-bars::before,
+.s2tv-screen-bars::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  z-index: 1;
+  width: 100%;
+}
+
+.s2tv-screen-bars::before {
+  top: 0;
+  height: 68.48%;
+  background: linear-gradient(
+    to right,
+    white 0%,
+    #fafafa 14.2857%,
+    #ffe60a 14.2857%,
+    #f5dc00 28.5714%,
+    #0affd9 28.5714%,
+    #00f5ce 42.8571%,
+    #10ea00 42.8571%,
+    #0ed600 57.1428%,
+    #ff0afe 57.1428%,
+    #f500f4 71.4285%,
+    #ed0014 71.4285%,
+    #d90012 85.7142%,
+    #002fc6 85.7142%,
+    #002bb2 100%
+  );
+}
+
+.s2tv-screen-bars::after {
+  bottom: 0;
+  height: 21.74%;
+  background: linear-gradient(
+    to right,
+    #006c6b 0%,
+    #005857 16.6667%,
+    white 16.6667%,
+    #fafafa 33.3333%,
+    #001b75 33.3333%,
+    #001761 50%,
+    #6c6c6c 50%,
+    #626262 66.6667%,
+    #929292 66.6667%,
+    #888888 83.3333%,
+    #3a3a3a 83.3333%,
+    #303030 100%
+  );
+}
+
+.s2tv-badge-text {
+  background-color: #000000;
+  padding: 0.1em 0.35em;
+  font-size: 0.72em;
+  color: #ffffff;
+  letter-spacing: 0.04em;
+  border-radius: 5px;
+  z-index: 10;
+}
+
+@keyframes s2tv-noise {
+  100% {
+    background-position:
+      50% 0,
+      60% 50%;
+  }
+}
+
+.s2tv-lines {
+  display: flex;
+  column-gap: 0.1em;
+  align-self: flex-end;
+  position: relative;
+  z-index: 2;
+}
+
+.s2tv-line1,
+.s2tv-line3 {
+  width: 2px;
+  height: 0.5em;
+  background-color: #000000;
+  border-radius: 25px 25px 0 0;
+  margin-top: 0.5em;
+}
+
+.s2tv-line2 {
+  flex-grow: 1;
+  width: 2px;
+  height: 1em;
+  background-color: #000000;
+  border-radius: 25px 25px 0 0;
+}
+
+.s2tv-buttons-div {
+  position: relative;
+  z-index: 2;
+  width: 4.25em;
+  align-self: center;
+  height: 8em;
+  background-color: #e69635;
+  border: 2px solid #1d0e01;
+  padding: 0.6em;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  row-gap: 0.75em;
+  box-shadow: 3px 3px 0 #e69635;
+}
+
+.s2tv-b1,
+.s2tv-b2 {
+  width: 1.65em;
+  height: 1.65em;
+  border-radius: 50%;
+  background-color: #7f5934;
+  border: 2px solid #000000;
+  position: relative;
+  box-shadow:
+    inset 2px 2px 1px #b49577,
+    -2px 0 #513721,
+    -2px 0 0 1px #000000;
+}
+
+.s2tv-b1::before {
+  content: "";
+  position: absolute;
+  margin-top: 1em;
+  margin-left: 0.5em;
+  transform: rotate(47deg);
+  border-radius: 5px;
+  width: 0.1em;
+  height: 0.4em;
+  background-color: #000000;
+}
+
+.s2tv-b1::after {
+  content: "";
+  position: absolute;
+  margin-top: 0.9em;
+  margin-left: 0.8em;
+  transform: rotate(47deg);
+  border-radius: 5px;
+  width: 0.1em;
+  height: 0.55em;
+  background-color: #000000;
+}
+
+.s2tv-b1 div {
+  position: absolute;
+  margin-top: -0.1em;
+  margin-left: 0.65em;
+  transform: rotate(45deg);
+  width: 0.15em;
+  height: 1.5em;
+  background-color: #000000;
+}
+
+.s2tv-b2::before {
+  content: "";
+  position: absolute;
+  margin-top: 1.05em;
+  margin-left: 0.8em;
+  transform: rotate(-45deg);
+  border-radius: 5px;
+  width: 0.15em;
+  height: 0.4em;
+  background-color: #000000;
+}
+
+.s2tv-b2::after {
+  content: "";
+  position: absolute;
+  margin-top: -0.1em;
+  margin-left: 0.65em;
+  transform: rotate(-45deg);
+  width: 0.15em;
+  height: 1.5em;
+  background-color: #000000;
+}
+
+.s2tv-speakers {
+  display: flex;
+  flex-direction: column;
+  row-gap: 0.5em;
+}
+
+.s2tv-g1 {
+  display: flex;
+  column-gap: 0.25em;
+}
+
+.s2tv-g11,
+.s2tv-g12,
+.s2tv-g13 {
+  width: 0.65em;
+  height: 0.65em;
+  border-radius: 50%;
+  background-color: #7f5934;
+  border: 2px solid #000000;
+  box-shadow: inset 1.25px 1.25px 1px #b49577;
+}
+
+.s2tv-g {
+  width: auto;
+  height: 2px;
+  background-color: #171717;
+}
+
+.s2tv-bottom {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  column-gap: 8.7em;
+  position: relative;
+}
+
+.s2tv-base1,
+.s2tv-base2 {
+  height: 1em;
+  width: 2em;
+  border: 2px solid #171717;
+  background-color: #4d4d4d;
+  margin-top: -0.15em;
+  z-index: 1;
+}
+
+.s2tv-base3 {
+  position: absolute;
+  height: 0.15em;
+  width: 17.5em;
+  background-color: #171717;
+  margin-top: 0.8em;
+}
+
+.s2tv-bg-code {
+  position: absolute;
+  display: flex;
+  flex-direction: row;
+  column-gap: 6em;
+  z-index: 0;
+  margin-bottom: 2em;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.s2tv-bg-code > div {
+  transform: scaleY(20) scaleX(8);
+}
+
+@media only screen and (max-width: 1024px) {
+  .s2tv-screen-bars {
+    display: flex;
+  }
+  .s2tv-screen-static {
+    display: none;
+  }
+}
+
+@media only screen and (min-width: 1025px) {
+  .s2tv-screen-static {
+    display: flex;
+  }
+  .s2tv-screen-bars {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Scene 2 Phase 2: Vintage RGB LED Tube TV (matched to user-supplied design)
+ * -------------------------------------------------------------------------- */
+
+.s2tv-wrapper.s2tv-neon {
+  width: 26em;
+  max-width: 100%;
+  font-size: clamp(13.5px, min(3.4vw, 3.35dvh), 33px);
+}
+
+.s2tv-rgb-stage {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 1.5em;
+}
+
+/* Seamless directional ambient halo — expands far past cabinet so NO rectangular edge ever shows */
+.s2tv-rgb-halo {
+  position: absolute;
+  inset: -4.2em -5.2em -1.6em -5.2em;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 36% 24% at 30% 18%, rgba(255, 212, 128, 0.28), transparent 64%),
+    radial-gradient(ellipse 34% 24% at 72% 18%, rgba(255, 92, 168, 0.3), transparent 64%),
+    radial-gradient(ellipse 18% 36% at 14% 48%, rgba(56, 224, 255, 0.28), transparent 62%),
+    radial-gradient(ellipse 22% 28% at 16% 74%, rgba(255, 58, 72, 0.3), transparent 62%),
+    radial-gradient(ellipse 20% 34% at 86% 52%, rgba(255, 118, 176, 0.28), transparent 62%),
+    radial-gradient(ellipse 40% 20% at 50% 78%, rgba(255, 122, 160, 0.24), transparent 64%);
+  opacity: 0.72;
+  transition: opacity 700ms ease;
+}
+
+.s2tv-neon.s2tv-powered .s2tv-rgb-halo {
+  opacity: 1;
+}
+
+/* Side AV / power cables & socket jacks */
+.s2tv-jack {
+  position: absolute;
+  top: 26%;
+  width: 0.45em;
+  height: 1.6em;
+  border-radius: 0.16em;
+  background: linear-gradient(180deg, #272730, #101016);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.s2tv-jack-left {
+  left: -0.35em;
+}
+
+.s2tv-jack-right {
+  right: -0.35em;
+}
+
+.s2tv-cable {
+  position: absolute;
+  top: 28%;
+  width: 4.9em;
+  height: 12.2em;
+  z-index: 1;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.s2tv-cable-left {
+  left: -4.85em;
+}
+
+.s2tv-cable-right {
+  right: -4.85em;
+}
+
+/* Continuous glowing RGB LED tube wrapping the whole cabinet */
+@keyframes s2tv-rgb-power-on {
+  0% {
+    opacity: 0.25;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  30% {
+    opacity: 0.45;
+  }
+  52% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.s2tv-rgb-frame {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 0.22em;
+  border-radius: 1.48em;
+  background: linear-gradient(135deg, #ffe29f 0%, #ffb1c8 30%, #ff5da2 60%, #ffd59a 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.52),
+    0 0 14px rgba(255, 130, 175, 0.45),
+    0 18px 36px rgba(0, 0, 0, 0.85);
+  contain: layout style;
+}
+
+/* Smooth multi-edge spectrum tube overlay matching reference colors */
+.s2tv-rgb-tube {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  padding: 0.24em;
+  background:
+    radial-gradient(ellipse 46% 34% at 14% 0%, #fff2c4 0%, #ffd07a 45%, transparent 78%),
+    radial-gradient(ellipse 44% 30% at 86% 0%, #fff2fa 0%, #ff82c4 45%, transparent 78%),
+    radial-gradient(ellipse 22% 48% at 0% 42%, #8ef6ff 0%, #37cfff 44%, transparent 80%),
+    radial-gradient(ellipse 28% 36% at 2% 96%, #ff5244 0%, #ff2658 55%, transparent 82%),
+    radial-gradient(ellipse 26% 52% at 100% 48%, #ff7ec2 0%, #ff4696 50%, transparent 80%),
+    radial-gradient(ellipse 42% 28% at 88% 100%, #ffe6b2 0%, #ff9d76 55%, transparent 82%),
+    radial-gradient(ellipse 48% 26% at 44% 100%, #ff94c8 0%, #ff3e8a 52%, transparent 82%),
+    linear-gradient(125deg, #ffd480, #ff7eb3 50%, #43d9ff 82%, #ff3c54);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.72);
+  opacity: 0.72;
+}
+
+.s2tv-neon.s2tv-powered .s2tv-rgb-tube {
+  animation: s2tv-rgb-power-on 850ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Matte dark charcoal retro TV cabinet */
+.s2tv-cabinet {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  height: 14.2em;
+  border-radius: 1.28em;
+  overflow: hidden;
+  background: linear-gradient(180deg, #1b1b22 0%, #101016 32%, #0a0a0f 100%);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.14),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.85);
+}
+
+/* Wide sculpted CRT inner surround bezel */
+.s2tv-crt-bezel {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  padding: 0.92em 1.02em 0.98em 1.05em;
+  background:
+    radial-gradient(ellipse 100% 24% at 50% 0%, rgba(255, 255, 255, 0.08), transparent 72%),
+    radial-gradient(ellipse 100% 24% at 50% 100%, rgba(255, 160, 195, 0.07), transparent 72%),
+    linear-gradient(155deg, #21212a 0%, #111117 48%, #09090d 100%);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.06);
+  box-shadow:
+    inset 0 6px 14px rgba(0, 0, 0, 0.9),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.85),
+    inset 6px 0 12px rgba(0, 0, 0, 0.72),
+    inset -4px 0 10px rgba(0, 0, 0, 0.72);
+}
+
+.s2tv-neon .s2tv-screen-slot {
+  width: 100%;
+  height: 100%;
+  border: 2px solid #040407;
+  border-radius: 1.45em / 1.18em;
+  background: #07070c;
+  overflow: hidden;
+  container-type: size;
+  isolation: isolate;
+  contain: paint layout size;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    inset 0 0 26px rgba(0, 0, 0, 0.85),
+    0 0 20px rgba(0, 217, 255, 0.14);
+}
+
+/* Interactive CRT power-off beam collapse inside the screen slot */
+.s2tv-crt-beam {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 50%;
+  opacity: 1;
+  transform: scale(1, 1);
+  transition:
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease;
+}
+
+.s2tv-crt-beam--off {
+  transform: scale(0.04, 0.008);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 380ms cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 180ms ease 240ms;
+}
+
+.s2tv-crt-flash {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%) scaleX(0);
+  background: linear-gradient(90deg, transparent, #a8f5ff 25%, #ffffff 50%, #ff82c4 75%, transparent);
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.85), 0 0 22px rgba(0, 217, 255, 0.65);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 45;
+}
+
+@keyframes s2tv-flash-collapse {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) scaleX(0.95);
+  }
+  28% {
+    opacity: 1;
+    transform: translateY(-50%) scaleX(1);
+  }
+  72% {
+    opacity: 0.9;
+    transform: translateY(-50%) scaleX(0.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-50%) scaleX(0);
+  }
+}
+
+.s2tv-crt-flash--off {
+  animation: s2tv-flash-collapse 420ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.s2tv-is-off .s2tv-rgb-halo {
+  opacity: 0.22;
+}
+
+.s2tv-is-off .s2tv-rgb-tube {
+  opacity: 0.28;
+  transition: opacity 320ms ease;
+}
+
+/* Vintage right-hand control panel: Power, Pause/Play, LED bar, Back/Forward, micro-grille */
+.s2tv-ctrl-panel {
+  flex: 0 0 3.35em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.78em 0.35em 0.72em;
+  gap: 0.44em;
+  background:
+    linear-gradient(90deg, #0b0b10 0%, #17171f 22%, #1d1d26 65%, #111118 100%);
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+.s2tv-hw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.72);
+  padding: 0;
+  transition:
+    transform 120ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease,
+    opacity 180ms ease;
+}
+
+.s2tv-hw-btn:hover:not(:disabled) {
+  color: #ffffff;
+  border-color: rgba(0, 217, 255, 0.78);
+  box-shadow:
+    0 0 10px rgba(0, 217, 255, 0.38),
+    inset 1px 1px 2px rgba(255, 255, 255, 0.2);
+}
+
+.s2tv-hw-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.s2tv-hw-btn:focus-visible {
+  outline: none;
+  border-color: #00d9ff;
+  box-shadow: 0 0 0 2px rgba(0, 217, 255, 0.55);
+}
+
+.s2tv-hw-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.34;
+}
+
+.s2tv-hw-btn--off {
+  color: #ff6278;
+  border-color: rgba(255, 74, 108, 0.65);
+  box-shadow: 0 0 10px rgba(255, 58, 92, 0.35);
+}
+
+.s2tv-hw-btn--active {
+  color: #48e5ff;
+  border-color: rgba(0, 217, 255, 0.78);
+  box-shadow: 0 0 12px rgba(0, 217, 255, 0.42);
+}
+
+.s2tv-hw-icon {
+  pointer-events: none;
+}
+
+.s2tv-hw-icon--lg {
+  width: 0.85em;
+  height: 0.85em;
+}
+
+.s2tv-hw-icon--sm {
+  width: 0.58em;
+  height: 0.58em;
+}
+
+.s2tv-hw-icon--xs {
+  width: 0.62em;
+  height: 0.62em;
+}
+
+.s2tv-dial-lg {
+  width: 1.9em;
+  height: 1.9em;
+  border-radius: 999px;
+  background: radial-gradient(circle at 36% 32%, #3a3a47, #1c1c24 58%, #0b0b10 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    -2px 3px 6px rgba(0, 0, 0, 0.8),
+    inset 1px 1px 2px rgba(255, 255, 255, 0.16);
+  position: relative;
+}
+
+.s2tv-dial-lg::after {
+  content: "";
+  position: absolute;
+  inset: 0.2em;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.52);
+  pointer-events: none;
+}
+
+.s2tv-dial-sm {
+  width: 1.24em;
+  height: 1.24em;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #3a3a47, #181820 75%);
+  border: 1.25px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.8);
+}
+
+.s2tv-power-led {
+  width: 0.78em;
+  height: 0.22em;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #ff7b1a, #ffd36e);
+  box-shadow:
+    0 0 6px rgba(255, 162, 48, 0.9),
+    0 0 12px rgba(255, 120, 30, 0.55);
+  margin: 0.12em 0;
+  transition: background 240ms ease, box-shadow 240ms ease;
+}
+
+.s2tv-power-led--off {
+  background: #3d181e;
+  box-shadow: 0 0 4px rgba(255, 48, 72, 0.25);
+}
+
+.s2tv-step-btns {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.26em;
+}
+
+.s2tv-step-btn {
+  width: 1.12em;
+  height: 1.12em;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #353543, #13131b 78%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
+}
+
+/* Fine horizontal perforated speaker grille matching screenshot */
+.s2tv-grille {
+  flex: 1 1 auto;
+  width: 82%;
+  min-height: 2.2em;
+  margin-top: 0.3em;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.82) 0px,
+      rgba(0, 0, 0, 0.82) 2px,
+      rgba(255, 255, 255, 0.08) 2px,
+      rgba(255, 255, 255, 0.08) 3px
+    ),
+    repeating-linear-gradient(
+      to right,
+      rgba(0, 0, 0, 0.45) 0px,
+      rgba(0, 0, 0, 0.45) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  opacity: 0.9;
+}
+
+/* Four splayed mid-century tapered wooden legs */
+.s2tv-legs {
+  position: relative;
+  width: 100%;
+  height: 2.6em;
+  margin-top: -0.05em;
+  z-index: 1;
+}
+
+.s2tv-leg-shadow {
+  position: absolute;
+  bottom: -0.22em;
+  left: 6%;
+  right: 6%;
+  height: 0.9em;
+  border-radius: 999px;
+  background:
+    radial-gradient(ellipse 14% 70% at 10% 50%, rgba(0, 0, 0, 0.92), transparent 72%),
+    radial-gradient(ellipse 14% 70% at 90% 50%, rgba(0, 0, 0, 0.92), transparent 72%),
+    radial-gradient(ellipse 68% 80% at 50% 55%, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.25) 56%, transparent 78%);
+}
+
+.s2tv-leg {
+  position: absolute;
+  top: 0;
+  background: linear-gradient(90deg, #1b110d 0%, #5c3a27 42%, #8c5a3c 64%, #261611 100%);
+  clip-path: polygon(16% 0%, 84% 0%, 64% 100%, 36% 100%);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.85);
+}
+
+.s2tv-leg-fl {
+  left: 14%;
+  width: 1.45em;
+  height: 2.65em;
+  transform: rotate(12deg);
+  transform-origin: top center;
+}
+
+.s2tv-leg-fr {
+  right: 14%;
+  width: 1.45em;
+  height: 2.65em;
+  transform: rotate(-12deg);
+  transform-origin: top center;
+}
+
+.s2tv-leg-bl {
+  left: 19%;
+  width: 1.05em;
+  height: 2.15em;
+  opacity: 0.68;
+  transform: rotate(9deg);
+  transform-origin: top center;
+}
+
+.s2tv-leg-br {
+  right: 19%;
+  width: 1.05em;
+  height: 2.15em;
+  opacity: 0.68;
+  transform: rotate(-9deg);
+  transform-origin: top center;
+}
+
+/* Mobile (<640px): TV >=94vw wide, controls tucked into sleek bottom horizontal deck */
+@media only screen and (max-width: 639px) {
+  .s2tv-wrapper.s2tv-neon {
+    width: 95.5vw;
+    max-width: 95.5vw;
+    font-size: 3.67vw;
+  }
+
+  .s2tv-rgb-stage {
+    padding-bottom: 0.6em;
+  }
+
+  .s2tv-cabinet {
+    height: 22.8em;
+    flex-direction: column;
+  }
+
+  .s2tv-crt-bezel {
+    padding: 0.6em;
+    border-right: none;
+    border-bottom: 1.5px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .s2tv-ctrl-panel {
+    flex: 0 0 3.2em;
+    width: 100%;
+    flex-direction: row;
+    padding: 0.35em 0.72em;
+    gap: 0.5em;
+  }
+
+  .s2tv-dial-lg {
+    width: 2.15em;
+    height: 2.15em;
+  }
+
+  .s2tv-dial-sm {
+    width: 1.85em;
+    height: 1.85em;
+  }
+
+  .s2tv-step-btns {
+    flex-direction: row;
+    gap: 0.35em;
+  }
+
+  .s2tv-step-btn {
+    width: 1.78em;
+    height: 1.78em;
+  }
+
+  .s2tv-hw-icon--lg {
+    width: 0.98em;
+    height: 0.98em;
+  }
+
+  .s2tv-hw-icon--sm,
+  .s2tv-hw-icon--xs {
+    width: 0.82em;
+    height: 0.82em;
+  }
+
+  .s2tv-grille {
+    min-height: 0;
+    height: 1.3em;
+    margin-top: 0;
+  }
+
+  .s2tv-legs {
+    height: 1.9em;
+  }
+
+  .s2tv-leg-fl,
+  .s2tv-leg-fr {
+    height: 1.95em;
+    width: 1.25em;
+  }
+
+  .s2tv-leg-bl,
+  .s2tv-leg-br {
+    height: 1.6em;
+    width: 0.9em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s2tv-neon.s2tv-powered .s2tv-rgb-tube {
+    animation: none;
+    opacity: 1;
+  }
+  .s2tv-crt-beam,
+  .s2tv-crt-beam--off {
+    transition: opacity 150ms ease;
+    transform: none;
+  }
+  .s2tv-crt-flash--off {
+    animation: none;
+    opacity: 0;
+  }
+}

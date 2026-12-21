@@ -1,0 +1,428 @@
+/* Scene 2 — Part A: Phone Chat & Info Cards (CSS fallback wallpaper matched to user reference) */
+
+.s2-stage-glow {
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 48%, rgba(255, 64, 158, 0.24) 0%, rgba(168, 85, 247, 0.14) 42%, transparent 72%),
+    radial-gradient(circle at 22% 28%, rgba(251, 146, 60, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 82% 72%, rgba(124, 58, 237, 0.2) 0%, transparent 50%);
+}
+
+/* Realistic glossy black titanium-inspired smartphone chassis */
+.s2-phone-shell {
+  position: relative;
+  border-radius: 52px;
+  padding: 11px;
+  background:
+    linear-gradient(145deg, #2d2d34 0%, #0d0d11 18%, #070709 55%, #1d1d22 86%, #3f3f46 100%);
+  box-shadow:
+    0 30px 90px rgba(0, 0, 0, 0.72),
+    0 0 80px rgba(236, 72, 153, 0.2),
+    0 0 0 1px rgba(255, 255, 255, 0.22),
+    inset 0 0 0 2px rgba(0, 0, 0, 0.92),
+    inset 0 0 0 3px rgba(255, 255, 255, 0.08);
+}
+
+/* Physical side hardware buttons */
+.s2-phone-btn {
+  position: absolute;
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #52525b, #18181b 50%, #3f3f46);
+  box-shadow: -1px 0 2px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+
+/* Inner glass screen container */
+.s2-phone-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 42px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  /* Reference-matched peach/coral top → hot pink middle → lavender/violet/purple bottom */
+  background:
+    radial-gradient(ellipse 105% 52% at 50% 0%, #fda085 0%, #ff8a9a 42%, transparent 78%),
+    radial-gradient(ellipse 92% 60% at 15% 48%, #f43f8e 0%, #ec4899 35%, transparent 72%),
+    radial-gradient(ellipse 95% 58% at 88% 58%, #e879f9 0%, #a855f7 38%, transparent 75%),
+    radial-gradient(ellipse 120% 56% at 50% 100%, #7c3aed 0%, #c084fc 44%, #f472b6 82%);
+  background-color: #d946a8;
+}
+
+/* Floating abstract translucent 3D spheres / rings / pills inside wallpaper */
+.s2-wp-shape {
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.s2-wp-ring-1 {
+  top: 26%;
+  right: -10%;
+  width: 44%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  border: 18px solid rgba(168, 85, 247, 0.34);
+  transform: rotate(-28deg) scaleY(0.72);
+  box-shadow: inset 0 4px 18px rgba(255, 255, 255, 0.38), 0 8px 24px rgba(88, 28, 135, 0.25);
+  filter: blur(0.6px);
+}
+
+.s2-wp-pill-1 {
+  top: 13%;
+  left: -12%;
+  width: 34%;
+  height: 15%;
+  border-radius: 999px;
+  background: radial-gradient(circle at 30% 25%, rgba(216, 180, 254, 0.85), rgba(147, 51, 234, 0.65) 55%, rgba(88, 28, 135, 0.45));
+  transform: rotate(-32deg);
+  filter: blur(1px);
+}
+
+.s2-wp-blob-1 {
+  top: 44%;
+  left: -6%;
+  width: 36%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, rgba(253, 186, 116, 0.72), rgba(236, 72, 153, 0.48) 55%, transparent 76%);
+  filter: blur(12px);
+}
+
+.s2-wp-ring-2 {
+  bottom: 18%;
+  left: 6%;
+  width: 32%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  border: 14px solid rgba(126, 34, 206, 0.32);
+  transform: rotate(35deg) scaleX(0.68);
+  filter: blur(2px);
+}
+
+.s2-wp-sphere-1 {
+  bottom: 24%;
+  right: -5%;
+  width: 26%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.65), rgba(192, 132, 252, 0.58) 42%, rgba(107, 33, 168, 0.62) 80%);
+  box-shadow: 0 8px 24px rgba(76, 29, 149, 0.3);
+}
+
+/* Subtle diagonal glass sheen sitting above everything inside the phone */
+.s2-phone-glass {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+  border-radius: 42px;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.03) 28%,
+    transparent 45%,
+    transparent 82%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+/* Dark translucent info cards over the colorful wallpaper */
+.s2-info-card {
+  background: rgba(34, 15, 44, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 6px 20px rgba(24, 6, 36, 0.24);
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.s2-info-card:hover {
+  background: rgba(42, 18, 54, 0.82);
+  border-color: rgba(216, 180, 254, 0.42);
+}
+
+.s2-card-expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.s2-card-expand[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.s2-card-expand > div {
+  overflow: hidden;
+}
+
+/* Bouncing typing dots */
+@keyframes s2-dot-bounce {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.s2-typing-dot {
+  animation: s2-dot-bounce 1.1s infinite ease-in-out;
+}
+.s2-typing-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.s2-typing-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s2-typing-dot {
+    animation: none;
+    opacity: 0.85;
+  }
+  .s2-card-expand {
+    transition: none;
+  }
+}
+
+.s2-chat-scroll {
+  scrollbar-width: none;
+}
+.s2-chat-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+ * Scene 2 — Part B: Retro TV Stage, Smoke, CRT Overlays, Carousel & Reader
+ * -------------------------------------------------------------------------- */
+
+.s2-tv-heading {
+  text-shadow:
+    0 2px 18px rgba(0, 0, 0, 0.9),
+    0 0 28px rgba(0, 217, 255, 0.22),
+    0 0 54px rgba(255, 22, 138, 0.16);
+}
+
+.s2-tv-ambient {
+  overflow: hidden;
+  contain: strict;
+}
+
+.s2-tv-glow-core {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 56% 42% at 50% 56%, rgba(0, 217, 255, 0.18) 0%, rgba(168, 85, 247, 0.12) 44%, transparent 74%),
+    radial-gradient(ellipse 46% 36% at 64% 62%, rgba(255, 22, 138, 0.17) 0%, transparent 70%),
+    radial-gradient(ellipse 42% 32% at 32% 48%, rgba(0, 217, 255, 0.14) 0%, transparent 72%);
+}
+
+@keyframes s2-smoke-drift-1 {
+  0%, 100% {
+    transform: translate3d(-6%, 2%, 0) scale(1);
+    opacity: 0.44;
+  }
+  50% {
+    transform: translate3d(5%, -4%, 0) scale(1.12);
+    opacity: 0.62;
+  }
+}
+
+@keyframes s2-smoke-drift-2 {
+  0%, 100% {
+    transform: translate3d(6%, 4%, 0) scale(1.06);
+    opacity: 0.4;
+  }
+  50% {
+    transform: translate3d(-5%, -3%, 0) scale(0.96);
+    opacity: 0.56;
+  }
+}
+
+@keyframes s2-smoke-drift-3 {
+  0%, 100% {
+    transform: translate3d(0, 6%, 0) scale(0.94);
+    opacity: 0.34;
+  }
+  50% {
+    transform: translate3d(3%, -5%, 0) scale(1.08);
+    opacity: 0.5;
+  }
+}
+
+.s2-tv-top-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    #050508 0%,
+    rgba(5, 5, 8, 0.72) 10%,
+    rgba(5, 5, 8, 0.14) 28%,
+    transparent 44%,
+    transparent 86%,
+    rgba(5, 5, 8, 0.42) 100%
+  );
+}
+
+.s2-tv-smoke {
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.s2-tv-smoke-1 {
+  bottom: 10%;
+  left: -4%;
+  width: 48vw;
+  max-width: 620px;
+  aspect-ratio: 1.3;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 42, 148, 0.22) 0%,
+    rgba(138, 60, 232, 0.08) 44%,
+    transparent 74%
+  );
+  animation: s2-smoke-drift-1 14s ease-in-out infinite;
+}
+
+.s2-tv-smoke-2 {
+  top: 8%;
+  right: -6%;
+  width: 48vw;
+  max-width: 640px;
+  aspect-ratio: 1.25;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 52, 128, 0.18) 0%,
+    rgba(168, 56, 120, 0.08) 44%,
+    transparent 74%
+  );
+  animation: s2-smoke-drift-2 17s ease-in-out infinite;
+}
+
+/* Balanced dark glaze over fluid RGB marble so cards pop crisply while swirls shine through */
+.s2tv-fluid-scrim {
+  background:
+    radial-gradient(ellipse 84% 76% at 50% 50%, rgba(5, 5, 10, 0.36) 0%, rgba(5, 5, 10, 0.18) 64%, rgba(5, 5, 10, 0.48) 100%);
+}
+
+/* CRT overlays strictly clipped inside TV screen slot */
+.s2tv-crt-scanlines {
+  position: absolute;
+  inset: 0;
+  z-index: 32;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.055) 0px,
+    rgba(255, 255, 255, 0.055) 1px,
+    rgba(0, 0, 0, 0.06) 1px,
+    rgba(0, 0, 0, 0.06) 3px
+  );
+  opacity: 0.9;
+}
+
+.s2tv-crt-reflection {
+  position: absolute;
+  inset: 0;
+  z-index: 33;
+  pointer-events: none;
+  background: linear-gradient(
+    122deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(255, 255, 255, 0.025) 26%,
+    transparent 44%,
+    transparent 84%,
+    rgba(0, 217, 255, 0.05) 100%
+  );
+}
+
+.s2tv-crt-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 34;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 42px rgba(0, 0, 0, 0.78),
+    inset 0 0 12px rgba(0, 0, 0, 0.9);
+  border-radius: 12px;
+}
+
+/* Glass testimonial cards inside TV screen (container-query scaled, crisp dark glass over vivid RGB fluid swirl) */
+.s2tv-voice-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 16px;
+  border-width: 1.25px;
+  border-style: solid;
+  padding: clamp(13px, 3.6cqw, 20px);
+  overflow: hidden;
+  background-color: rgba(7, 7, 15, 0.9);
+}
+
+.s2tv-voice-card--loop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(238px, 60cqw, 350px);
+  height: clamp(206px, 78cqh, 294px);
+  transform-origin: center center;
+}
+
+.s2tv-voice-card--reduced {
+  width: clamp(246px, 72cqw, 340px);
+  height: clamp(206px, 78cqh, 290px);
+}
+
+@container (max-width: 390px) {
+  .s2tv-voice-card--loop {
+    width: min(82cqw, 286px);
+    height: min(86cqh, 250px);
+    padding: 13px;
+  }
+  .s2tv-voice-card--reduced {
+    width: min(84cqw, 288px);
+    height: min(86cqh, 250px);
+    padding: 13px;
+  }
+}
+
+.s2tv-voice-sheen {
+  background: linear-gradient(
+    132deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.02) 34%,
+    transparent 62%
+  );
+}
+
+/* Inside-TV expanded reader overlay (no backdrop-filter blur for instant GPU/mobile perf) */
+.s2tv-reader-panel {
+  background: linear-gradient(160deg, rgba(12, 12, 22, 0.94) 0%, rgba(6, 6, 11, 0.97) 100%);
+  border: 1.5px solid rgba(0, 217, 255, 0.56);
+  border-radius: 1.1em / 0.95em;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.72);
+}
+
+.s2-tv-reader-scroll,
+.s2-tv-reduced-row {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s2-tv-smoke {
+    animation: none;
+    opacity: 0.34;
+  }
+}

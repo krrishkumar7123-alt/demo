@@ -1,17 +1,16 @@
 import {
   motion,
-  useMotionTemplate,
   useMotionValue,
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
   useSpring,
   useTransform,
-  type MotionStyle,
   type MotionValue,
 } from "motion/react";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -20,6 +19,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { DEFAULT_SCENE1_CONFIG } from "@/components/genzone/scene1/config";
 
 export type Scroll3DPreset = "fly-through" | "zoom-in" | "tunnel" | "subtle";
 export type Scroll3DMobileMode = "full" | "light" | "off";
@@ -71,78 +71,38 @@ export interface Scroll3DConfig {
   };
 }
 
-export const SCROLL3D_PRESETS: Record<
-  Scroll3DPreset,
-  {
-    intensity: number;
-    depth: number;
-    perspective: number;
-    wordStagger: number;
-    rotationAmount: number;
-    fadeAmount: number;
-    blurAmount: number;
-    logoZEnd: number;
-    logoScaleEnd: number;
-    wordsZEnd: number;
-    wordsScaleEnd: number;
-    sparklesZEnd: number;
-  }
-> = {
-  "fly-through": {
-    intensity: 100,
-    depth: 900,
-    perspective: 1200,
-    wordStagger: 0.04,
-    rotationAmount: 270,
-    fadeAmount: 1,
-    blurAmount: 6,
-    logoZEnd: 160,
-    logoScaleEnd: 6,
-    wordsZEnd: 320,
-    wordsScaleEnd: 1.25,
-    sparklesZEnd: 460,
+export const DEFAULT_HERO_SCROLL3D_CONFIG: Scroll3DConfig = {
+  enabled: true,
+  preset: "fly-through",
+  intensity: 100,
+  depth: 820,
+  perspective: 1200,
+  scrollLengthVh: DEFAULT_SCENE1_CONFIG.wrapperHeightVh.desktop,
+  wordStagger: 0.04,
+  rotationAmount: 270,
+  fadeAmount: 1,
+  blurAmount: 0,
+  mouseTiltEnabled: false,
+  mouseTiltStrength: 0,
+  mobileMode: "light",
+  spring: {
+    stiffness: 420,
+    damping: 42,
+    mass: 0.18,
   },
-  "zoom-in": {
-    intensity: 85,
-    depth: 780,
-    perspective: 1100,
-    wordStagger: 0.025,
-    rotationAmount: 180,
-    fadeAmount: 1,
-    blurAmount: 4,
-    logoZEnd: 140,
-    logoScaleEnd: 5,
-    wordsZEnd: 260,
-    wordsScaleEnd: 1.2,
-    sparklesZEnd: 380,
-  },
-  tunnel: {
-    intensity: 100,
-    depth: 1050,
-    perspective: 950,
-    wordStagger: 0.05,
-    rotationAmount: 360,
-    fadeAmount: 1,
-    blurAmount: 6,
-    logoZEnd: 220,
-    logoScaleEnd: 6,
-    wordsZEnd: 420,
-    wordsScaleEnd: 1.35,
-    sparklesZEnd: 560,
-  },
-  subtle: {
-    intensity: 60,
-    depth: 540,
-    perspective: 1400,
-    wordStagger: 0.03,
-    rotationAmount: 180,
-    fadeAmount: 0.9,
-    blurAmount: 3,
-    logoZEnd: 90,
-    logoScaleEnd: 4,
-    wordsZEnd: 180,
-    wordsScaleEnd: 1.12,
-    sparklesZEnd: 260,
+  layers: {
+    glow: { zStart: -140, zEnd: 80, speed: 0.45, fadeStart: 0.38, fadeEnd: 0.72, scaleEnd: 1.2 },
+    logo: { zStart: 0, zEnd: 90, speed: 0.9, fadeStart: 0.38, fadeEnd: 0.7, scaleEnd: 1.5 },
+    words: { zStart: 40, zEnd: 200, speed: 1.15, fadeStart: 0.38, fadeEnd: 0.7, scaleEnd: 1.2 },
+    sparkles: { zStart: 100, zEnd: 280, speed: 1.35, fadeStart: 0.38, fadeEnd: 0.7, scaleEnd: 1.2 },
+    nextSection: {
+      zStart: -800,
+      zEnd: 0,
+      scaleStart: 0.94,
+      scaleEnd: 1,
+      fadeStart: DEFAULT_SCENE1_CONFIG.timeline.revealStart,
+      fadeEnd: DEFAULT_SCENE1_CONFIG.timeline.revealEnd,
+    },
   },
 };
 
@@ -156,6 +116,8 @@ export function mergeHeroScroll3DConfig(raw: unknown): Scroll3DConfig {
   return {
     ...DEFAULT_HERO_SCROLL3D_CONFIG,
     ...obj,
+    // Keep Scene 1 scroll runway intact even if legacy hero.scroll3d config exists on TEST DB
+    scrollLengthVh: DEFAULT_SCENE1_CONFIG.wrapperHeightVh.desktop,
     spring: {
       ...DEFAULT_HERO_SCROLL3D_CONFIG.spring,
       ...(obj.spring ?? {}),
@@ -171,77 +133,12 @@ export function mergeHeroScroll3DConfig(raw: unknown): Scroll3DConfig {
       nextSection: {
         ...DEFAULT_HERO_SCROLL3D_CONFIG.layers.nextSection,
         ...(rawLayers.nextSection ?? {}),
+        fadeStart: DEFAULT_SCENE1_CONFIG.timeline.revealStart,
+        fadeEnd: DEFAULT_SCENE1_CONFIG.timeline.revealEnd,
       },
     },
   };
 }
-
-export const DEFAULT_HERO_SCROLL3D_CONFIG: Scroll3DConfig = {
-  enabled: true,
-  preset: "fly-through",
-  intensity: 100,
-  depth: 820,
-  perspective: 1200,
-  scrollLengthVh: 250,
-  wordStagger: 0.04,
-  rotationAmount: 270,
-  fadeAmount: 1,
-  blurAmount: 4,
-  mouseTiltEnabled: true,
-  mouseTiltStrength: 3.5,
-  mobileMode: "light",
-  spring: {
-    stiffness: 240,
-    damping: 30,
-    mass: 0.25,
-  },
-  layers: {
-    glow: {
-      zStart: -140,
-      zEnd: 80,
-      speed: 0.45,
-      fadeStart: 0.7,
-      fadeEnd: 0.85,
-      scaleEnd: 1.35,
-      blurMax: 0,
-    },
-    logo: {
-      zStart: 0,
-      zEnd: 90,
-      speed: 0.9,
-      fadeStart: 0.7,
-      fadeEnd: 0.84,
-      scaleEnd: 2.25,
-      blurMax: 4,
-    },
-    words: {
-      zStart: 40,
-      zEnd: 200,
-      speed: 1.15,
-      fadeStart: 0.62,
-      fadeEnd: 0.76,
-      scaleEnd: 1.2,
-      blurMax: 0,
-    },
-    sparkles: {
-      zStart: 100,
-      zEnd: 280,
-      speed: 1.35,
-      fadeStart: 0.6,
-      fadeEnd: 0.74,
-      scaleEnd: 1.5,
-      blurMax: 0,
-    },
-    nextSection: {
-      zStart: -800,
-      zEnd: 0,
-      scaleStart: 0.85,
-      scaleEnd: 1,
-      fadeStart: 0.85,
-      fadeEnd: 1,
-    },
-  },
-};
 
 interface Scroll3DContextValue {
   config: Scroll3DConfig;
@@ -250,15 +147,11 @@ interface Scroll3DContextValue {
   isMobile: boolean;
   reduceMotion: boolean;
   inView: boolean;
-  showExtraLayers: boolean;
-  zScale: number;
-  blurEnabled: boolean;
   progress: MotionValue<number>;
+  heroProgress: MotionValue<number>;
   rawScrollProgress: MotionValue<number>;
   stageFade: MotionValue<number>;
   maxScrollPx: MotionValue<number>;
-  mouseX: MotionValue<number>;
-  mouseY: MotionValue<number>;
   trackEl: HTMLElement | null;
   stageRef: React.RefObject<HTMLDivElement | null>;
   emergeRef: React.RefObject<HTMLDivElement | null>;
@@ -286,6 +179,14 @@ interface Scroll3DProps {
   children: ReactNode;
 }
 
+const REVEAL_START = DEFAULT_SCENE1_CONFIG.timeline.revealStart; // 0.55
+const STAGE_FADE_START = 0.86;
+const STAGE_FADE_END = 0.94;
+
+/**
+ * Option A Scene 1 Scroll provider: keeps exact exports consumed by src/routes/index.tsx
+ * while backing progress and hand-off cleanly with Scene 1's 420dvh / 340dvh timeline.
+ */
 export function Scroll3D({
   config = DEFAULT_HERO_SCROLL3D_CONFIG,
   ready = true,
@@ -308,10 +209,10 @@ export function Scroll3D({
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  const registerTrack = (el: HTMLElement | null) => {
+  const registerTrack = useCallback((el: HTMLElement | null) => {
     trackTargetRef.current = el;
     setTrackEl((prev) => (prev === el ? prev : el));
-  };
+  }, []);
 
   useEffect(() => {
     if (!trackEl || typeof IntersectionObserver === "undefined") return;
@@ -330,7 +231,7 @@ export function Scroll3D({
     offset: ["start start", "end end"],
   });
 
-  const active = config.enabled && !reduceMotion && !(isMobile && config.mobileMode === "off");
+  const active = config.enabled && !reduceMotion;
 
   const smoothedScroll = useSpring(scrollYProgress, {
     stiffness: config.spring.stiffness,
@@ -349,11 +250,14 @@ export function Scroll3D({
     return scrollVal * factorVal;
   });
 
-  const rawProgress = progressOverride ?? gatedScroll;
-  const stageFade = useTransform(rawProgress, [0.8, 0.9], [1, reduceMotion ? 1 : 0]);
-  const maxScrollPx = useMotionValue(1350);
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
+  const heroProgress = progressOverride ?? gatedScroll;
+  // Keep exploding WebGL particles fully visible over the emerging About section through 0.90
+  const stageFade = useTransform(
+    heroProgress,
+    [STAGE_FADE_START, STAGE_FADE_END],
+    [1, reduceMotion ? 1 : 0],
+  );
+  const maxScrollPx = useMotionValue(2880);
 
   useEffect(() => {
     if (!trackEl) return;
@@ -370,21 +274,22 @@ export function Scroll3D({
       window.removeEventListener("resize", measure);
       ro?.disconnect();
     };
-  }, [trackEl, config.scrollLengthVh, active, maxScrollPx]);
+  }, [trackEl, isMobile, active, maxScrollPx]);
 
   const domStateRef = useRef({ stagePe: "", vis: "", pe: "", act: "" });
 
-  // Hand pointer & visibility control cleanly between Hero stage (z-20) and About (z-10 behind logo)
-  useMotionValueEvent(rawProgress, "change", (latest) => {
-    const sPe = latest >= 0.86 ? "none" : "auto";
+  // Synchronize pointer gating and Nav.tsx scroll-spy data-emerge-active attribute
+  // Note: Nav.tsx keeps "home" active while emergeActive !== "true" (0..0.55) and switches to "about" after 0.55.
+  useMotionValueEvent(heroProgress, "change", (latest) => {
+    const sPe = latest >= 0.72 ? "none" : "auto";
     if (stageRef.current && domStateRef.current.stagePe !== sPe) {
       domStateRef.current.stagePe = sPe;
       stageRef.current.style.pointerEvents = sPe;
     }
     if (emergeRef.current && active) {
-      const vis = latest <= 0.5 ? "hidden" : "visible";
+      const vis = latest < REVEAL_START - 0.03 ? "hidden" : "visible";
       const pe = latest >= 0.98 ? "auto" : "none";
-      const act = latest >= 0.8 ? "true" : "false";
+      const act = latest >= REVEAL_START ? "true" : "false";
       if (domStateRef.current.vis !== vis) {
         domStateRef.current.vis = vis;
         emergeRef.current.style.visibility = vis;
@@ -401,9 +306,9 @@ export function Scroll3D({
   });
 
   useEffect(() => {
-    const cur = rawProgress.get();
+    const cur = heroProgress.get();
     if (stageRef.current) {
-      stageRef.current.style.pointerEvents = active && cur >= 0.86 ? "none" : "auto";
+      stageRef.current.style.pointerEvents = active && cur >= 0.72 ? "none" : "auto";
     }
     if (emergeRef.current) {
       if (!active) {
@@ -411,23 +316,12 @@ export function Scroll3D({
         emergeRef.current.style.pointerEvents = "auto";
         emergeRef.current.dataset["emergeActive"] = "true";
       } else {
-        emergeRef.current.style.visibility = cur <= 0.5 ? "hidden" : "visible";
+        emergeRef.current.style.visibility = cur < REVEAL_START - 0.03 ? "hidden" : "visible";
         emergeRef.current.style.pointerEvents = cur >= 0.98 ? "auto" : "none";
-        emergeRef.current.dataset["emergeActive"] = cur >= 0.8 ? "true" : "false";
+        emergeRef.current.dataset["emergeActive"] = cur >= REVEAL_START ? "true" : "false";
       }
     }
-  }, [active, rawProgress]);
-
-  const zScale = useMemo(() => {
-    if (!active) return 0;
-    const mobileScale = isMobile && config.mobileMode === "light" ? 0.5 : 1;
-    const intensityScale = Math.max(0, Math.min(100, config.intensity)) / 100;
-    const depthScale = Math.max(100, config.depth) / 900;
-    return mobileScale * intensityScale * depthScale;
-  }, [active, isMobile, config.mobileMode, config.intensity, config.depth]);
-
-  const blurEnabled = active && !isMobile && config.blurAmount > 0;
-  const showExtraLayers = !isMobile || config.mobileMode === "full";
+  }, [active, heroProgress]);
 
   const value = useMemo<Scroll3DContextValue>(
     () => ({
@@ -437,15 +331,11 @@ export function Scroll3D({
       isMobile,
       reduceMotion,
       inView,
-      showExtraLayers,
-      zScale,
-      blurEnabled,
-      progress: rawProgress,
+      progress: heroProgress,
+      heroProgress,
       rawScrollProgress: progressOverride ?? scrollYProgress,
       stageFade,
       maxScrollPx,
-      mouseX,
-      mouseY,
       trackEl,
       stageRef,
       emergeRef,
@@ -458,17 +348,13 @@ export function Scroll3D({
       isMobile,
       reduceMotion,
       inView,
-      showExtraLayers,
-      zScale,
-      blurEnabled,
-      rawProgress,
+      heroProgress,
       progressOverride,
       scrollYProgress,
       stageFade,
       maxScrollPx,
-      mouseX,
-      mouseY,
       trackEl,
+      registerTrack,
     ],
   );
 
@@ -484,20 +370,21 @@ export function Scroll3DTrack({
   className?: string;
   children: ReactNode;
 }) {
-  const { config, active, registerTrack } = useScroll3D();
-  const trackStyle: CSSProperties | undefined = active
-    ? { height: `${config.scrollLengthVh}dvh` }
-    : undefined;
+  const { active, isMobile, registerTrack } = useScroll3D();
+  const trackVh = isMobile
+    ? DEFAULT_SCENE1_CONFIG.wrapperHeightVh.mobile
+    : DEFAULT_SCENE1_CONFIG.wrapperHeightVh.desktop;
+  const trackStyle: CSSProperties | undefined = active ? { height: `${trackVh}dvh` } : undefined;
 
   return (
     <div ref={registerTrack} className={className} style={trackStyle}>
-      {/* Scroll-spy sentinel spans pre-handover portion so scrolling back up re-activates #home */}
+      {/* Span the full scrollable runway so unmodified Nav.tsx keeps #home active up to 0.75 */}
       {id && (
         <span
           id={id}
           aria-hidden="true"
           className="pointer-events-none absolute top-0 left-0 w-px"
-          style={{ height: active ? "152dvh" : "100%" }}
+          style={{ height: active ? "calc(100% - 100dvh)" : "100%" }}
         />
       )}
       {children}
@@ -518,301 +405,36 @@ export function Scroll3DStage({
   ariaLabel?: string | undefined;
   preview?: boolean;
 }) {
-  const { config, ready, active, isMobile, reduceMotion, progress, mouseX, mouseY, stageRef } =
-    useScroll3D();
-
-  const strength = active && !isMobile && config.mouseTiltEnabled ? config.mouseTiltStrength : 0;
-  const clampedStrength = Math.max(0, Math.min(4, strength));
-
-  const scrollTiltFade = useTransform(progress, [0, 0.2], [1, 0]);
-  const rawRx = useTransform([mouseY, scrollTiltFade], ([y, f]) => {
-    const ny = typeof y === "number" ? y : 0;
-    const nf = typeof f === "number" ? f : 1;
-    return -ny * 2 * clampedStrength * nf;
-  });
-  const rawRy = useTransform([mouseX, scrollTiltFade], ([x, f]) => {
-    const nx = typeof x === "number" ? x : 0;
-    const nf = typeof f === "number" ? f : 1;
-    return nx * 2 * clampedStrength * nf;
-  });
-
-  const stageRotateX = useSpring(rawRx, { stiffness: 90, damping: 18 });
-  const stageRotateY = useSpring(rawRy, { stiffness: 90, damping: 18 });
-
+  const { active, reduceMotion, progress, stageFade, stageRef } = useScroll3D();
   const simpleFadeOpacity = useTransform(progress, [0, 0.75], [1, 0]);
 
   const clipPosClass = preview
     ? "pointer-events-none relative z-20 h-full w-full overflow-clip"
     : active
       ? "pointer-events-none sticky top-0 z-20 h-[100dvh] w-full overflow-clip"
-      : "pointer-events-none relative z-20 min-h-[100dvh] w-full overflow-clip";
+      : "pointer-events-none relative z-20 h-[100dvh] min-h-[100dvh] w-full overflow-clip";
 
   return (
     <div data-scroll3d-clip="true" className={clipPosClass}>
       <section
         ref={stageRef}
         aria-label={ariaLabel}
-        onPointerMove={(e) => {
-          if (!ready || isMobile || reduceMotion || !config.mouseTiltEnabled) return;
-          const r = e.currentTarget.getBoundingClientRect();
-          mouseX.set((e.clientX - r.left) / r.width - 0.5);
-          mouseY.set((e.clientY - r.top) / r.height - 0.5);
-        }}
-        onPointerLeave={() => {
-          mouseX.set(0);
-          mouseY.set(0);
-        }}
         className={`pointer-events-auto relative h-full w-full ${className ?? ""}`}
-        style={
-          active
-            ? {
-                perspective: `${config.perspective}px`,
-                perspectiveOrigin: "50% 50%",
-              }
-            : undefined
-        }
       >
         <motion.div
-          data-scroll3d-stage-inner="true"
-          className="relative grid h-full w-full place-items-center"
-          style={
-            active
-              ? {
-                  transformStyle: "preserve-3d",
-                  transformOrigin: "50% 50%",
-                  rotateX: stageRotateX,
-                  rotateY: stageRotateY,
-                }
-              : reduceMotion
-                ? { opacity: simpleFadeOpacity, transformOrigin: "50% 50%" }
-                : { transformOrigin: "50% 50%" }
-          }
+          data-scene1-stage-inner="true"
+          className="relative h-full w-full"
+          {...(active
+            ? { style: { opacity: stageFade } }
+            : reduceMotion
+              ? { style: { opacity: simpleFadeOpacity } }
+              : {})}
         >
           {children}
+          {overlay}
         </motion.div>
-        {overlay}
       </section>
     </div>
-  );
-}
-
-/**
- * Single centred 3D camera container anchored at the viewport centre (50% 50%).
- * Moves all child layers toward the viewer symmetrically from 0 to +900px between 0.15 and 0.7.
- */
-export function Scroll3DCamera({
-  className,
-  children,
-}: {
-  className?: string;
-  children: ReactNode;
-}) {
-  const { config, active, zScale, progress } = useScroll3D();
-  // Strictly keep camera + layer z below perspective headroom so elements never invert/blow up behind camera
-  const maxSafeDepth = Math.max(360, config.perspective - 340);
-  const baseDepth = Math.min(maxSafeDepth, Math.max(360, config.depth) * zScale);
-
-  // 0..0.15 rest; 0.15..0.70 camera flies forward toward viewer (eased so <0.6 stays unclipped)
-  const z = useTransform(
-    progress,
-    [0, 0.15, 0.4, 0.6, 0.7, 0.85],
-    [
-      0,
-      0,
-      baseDepth * 0.3,
-      baseDepth * 0.72,
-      baseDepth,
-      Math.min(config.perspective - 220, baseDepth * 1.12),
-    ],
-  );
-
-  if (!active) {
-    return (
-      <div
-        data-scroll3d-camera="true"
-        className={`absolute inset-0 grid place-items-center ${className ?? ""}`}
-        style={{ transformOrigin: "50% 50%" }}
-      >
-        {children}
-      </div>
-    );
-  }
-
-  return (
-    <motion.div
-      data-scroll3d-camera="true"
-      className={`absolute inset-0 grid place-items-center ${className ?? ""}`}
-      style={{
-        z,
-        transformStyle: "preserve-3d",
-        transformOrigin: "50% 50%",
-      }}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-export function Scroll3DLayer({
-  layer,
-  className,
-  children,
-  style: extraStyle,
-  fadeOnLeaf = layer !== "words",
-}: {
-  layer: keyof Omit<Scroll3DConfig["layers"], "nextSection">;
-  className?: string;
-  children: ReactNode;
-  style?: CSSProperties;
-  fadeOnLeaf?: boolean;
-}) {
-  const { config, active, zScale, blurEnabled, progress, stageFade } = useScroll3D();
-  const cfg = config.layers[layer];
-
-  // Keep relative layer offsets modest inside the moving camera group so parallax reads naturally
-  const z = useTransform(
-    progress,
-    [0, 0.15, 0.7, 0.85],
-    [cfg.zStart * zScale, cfg.zStart * zScale, cfg.zEnd * zScale, (cfg.zEnd + 140) * zScale],
-  );
-
-  // Logo: gradual 1 -> 1.45 through 0.70, then 2.25x CSS scale
-  const isLogo = layer === "logo";
-  const safeLogoScaleEnd = Math.min(2.4, cfg.scaleEnd ?? 2.25);
-  const logoScale = useTransform(progress, [0, 0.15, 0.7, 0.85], [1, 1, 1.45, safeLogoScaleEnd]);
-  const otherScale = useTransform(
-    progress,
-    [0, 0.15, 0.7, 0.85],
-    [1, 1, cfg.scaleEnd ?? 1.25, (cfg.scaleEnd ?? 1.25) * 1.12],
-  );
-  const scale = isLogo ? logoScale : otherScale;
-
-  const safeFadeStart =
-    layer === "logo" || layer === "glow"
-      ? Math.max(0.66, cfg.fadeStart)
-      : layer === "words"
-        ? 0.08
-        : Math.max(0.56, cfg.fadeStart);
-  const safeFadeEnd = layer === "words" ? 0.24 : Math.max(safeFadeStart + 0.12, cfg.fadeEnd);
-  const layerOpacity = useTransform(
-    progress,
-    [0, safeFadeStart, safeFadeEnd],
-    [1, 1, Math.max(0, 1 - config.fadeAmount)],
-  );
-  const combinedOpacity = useTransform([layerOpacity, stageFade], ([lo, sf]) => {
-    const a = typeof lo === "number" ? lo : 1;
-    const b = typeof sf === "number" ? sf : 1;
-    return a * b;
-  });
-
-  // Desktop-only blur strictly in pass-through phase (after 0.68), applied to leaf only
-  const layerBlurMax = blurEnabled
-    ? Math.min(6, cfg.blurMax ?? config.blurAmount, config.blurAmount)
-    : 0;
-  const blurStart = Math.max(0.68, safeFadeStart);
-  const blurEnd = Math.max(blurStart + 0.06, safeFadeEnd);
-  const blurPx = useTransform(progress, [0, blurStart, blurEnd], [0, 0, layerBlurMax]);
-  const filter = useMotionTemplate`blur(${blurPx}px)`;
-
-  if (!active) {
-    return (
-      <div
-        className={className}
-        style={{
-          ...extraStyle,
-          transformOrigin: "50% 50%",
-        }}
-      >
-        {children}
-      </div>
-    );
-  }
-
-  return (
-    <motion.div
-      data-scroll3d-layer={layer}
-      className={className}
-      style={{
-        ...(extraStyle as MotionStyle | undefined),
-        z,
-        scale,
-        transformOrigin: "50% 50%",
-        transformStyle: "preserve-3d",
-      }}
-    >
-      {fadeOnLeaf ? (
-        <motion.div
-          data-scroll3d-leaf={layer}
-          className="relative h-full w-full"
-          style={{
-            opacity: combinedOpacity,
-            ...(layerBlurMax > 0 ? { filter } : {}),
-          }}
-        >
-          {children}
-        </motion.div>
-      ) : (
-        children
-      )}
-    </motion.div>
-  );
-}
-
-export function Scroll3DWord({
-  index,
-  totalWords,
-  className,
-  children,
-}: {
-  index: number;
-  totalWords: number;
-  className?: string;
-  children: ReactNode;
-}) {
-  const { config, active, inView, zScale, blurEnabled, progress } = useScroll3D();
-  const cfg = config.layers.words;
-
-  const staggerStart = Math.min(0.42, index * config.wordStagger);
-  const windowLen = totalWords > 1 ? 0.45 : 0.55;
-  const staggerEnd = Math.min(0.85, staggerStart + windowLen);
-  const fadeStart = Math.max(0.62, staggerStart + (staggerEnd - staggerStart) * 0.65);
-
-  const z = useTransform(
-    progress,
-    [staggerStart, staggerEnd],
-    [cfg.zStart * zScale, cfg.zEnd * zScale],
-  );
-  const scale = useTransform(progress, [staggerStart, staggerEnd], [1, cfg.scaleEnd ?? 1.25]);
-  const opacity = useTransform(progress, [0, fadeStart, staggerEnd], [1, 1, 0]);
-
-  const blurMax = blurEnabled ? Math.min(6, cfg.blurMax ?? config.blurAmount) : 0;
-  const blurPx = useTransform(
-    progress,
-    [0, Math.max(0.68, fadeStart), staggerEnd],
-    [0, 0, blurMax],
-  );
-  const filter = useMotionTemplate`blur(${blurPx}px)`;
-
-  if (!active) {
-    return <span className={className}>{children}</span>;
-  }
-
-  return (
-    <motion.span
-      className={className}
-      style={{
-        display: "inline-block",
-        z,
-        scale,
-        opacity,
-        transformOrigin: "50% 50%",
-        transformStyle: "preserve-3d",
-        ...(blurMax > 0 ? { filter } : {}),
-        willChange: inView ? "transform, opacity" : "auto",
-      }}
-    >
-      {children}
-    </motion.span>
   );
 }
 
@@ -830,20 +452,20 @@ export function Scroll3DEmerge({
   const alignRef = useRef<HTMLDivElement | null>(null);
   const revealRef = useRef<HTMLDivElement | null>(null);
 
-  // Progress 0..0.5 invisible behind logo; 0.55..1.0 opens from center behind logo (50% 50dvh)
-  // Fallback from clip-path / nested 3D perspective to pure GPU-composited scale + opacity for smooth FPS
-  const scale = useTransform(progress, [0.55, 0.99], [0.5, 1]);
-  const opacity = useTransform(progress, [0, 0.5, 0.55, 0.96], [0, 0, 0.02, 1]);
+  const scale = useTransform(progress, [REVEAL_START, 0.99], [0.95, 1]);
+  const opacity = useTransform(progress, [0, REVEAL_START - 0.02, REVEAL_START, 0.88], [0, 0, 0.04, 1]);
+  // Faint radial glow (pink/cyan/purple) strictly in the hand-off layer behind About's first screen
+  const glowOpacity = useTransform(progress, [REVEAL_START - 0.03, REVEAL_START + 0.16, 1.0], [0, 0.9, 0.65]);
 
-  // Keep About's first 100dvh pinned directly behind the sticky Hero stage (top = 0) during 0.5..1.0,
-  // resetting cleanly to transform: none at progress 1.0 so unpinning has zero jump
+  // Keep About's first 100dvh aligned behind the sticky hero stage from revealStart..0.999,
+  // resetting to transform: none cleanly at 1.0 so unpinning has 0px jump.
   useEffect(() => {
     if (!active || preview) return;
     const syncAlign = () => {
       const el = alignRef.current;
       if (!el) return;
       const rawP = rawScrollProgress.get();
-      if (rawP > 0.5 && rawP < 0.999) {
+      if (rawP > REVEAL_START - 0.03 && rawP < 0.999) {
         const offset = -(1 - rawP) * maxScrollPx.get();
         el.style.transform = `translate3d(0, ${offset.toFixed(2)}px, 0)`;
       } else {
@@ -859,12 +481,11 @@ export function Scroll3DEmerge({
     };
   }, [active, preview, rawScrollProgress, maxScrollPx]);
 
-  // Reset About wrapper transform to "none" once progress settles at 1.0
   const wasResetRef = useRef(false);
   useMotionValueEvent(progress, "change", (latest) => {
     const rev = revealRef.current;
     if (!rev || !active) return;
-    const shouldReset = latest >= 0.995;
+    const shouldReset = latest >= 0.985;
     if (shouldReset && !wasResetRef.current) {
       wasResetRef.current = true;
       rev.style.transform = "none";
@@ -882,7 +503,11 @@ export function Scroll3DEmerge({
         viewport={{ once: true, amount: 0.1 }}
         transition={{ duration: 0.45 }}
       >
-        {children}
+        <div
+          aria-hidden="true"
+          className="scene1-handoff-glow pointer-events-none absolute inset-x-0 top-0 z-0 h-[100dvh] opacity-60"
+        />
+        <div className="relative z-10">{children}</div>
       </motion.div>
     );
   }
@@ -890,14 +515,6 @@ export function Scroll3DEmerge({
   if (!active) {
     return <div className={className}>{children}</div>;
   }
-
-  const revealStyle: Record<string, unknown> = {
-    scale,
-    opacity,
-    clipPath: "none",
-    transformOrigin: "50% 50dvh",
-    willChange: inView ? "transform, opacity" : "auto",
-  };
 
   return (
     <div
@@ -909,13 +526,28 @@ export function Scroll3DEmerge({
           : `relative z-10 -mt-[100dvh] ${className ?? ""}`
       }
       style={{
-        visibility: progress.get() <= 0.5 ? "hidden" : "visible",
+        visibility: progress.get() < REVEAL_START - 0.03 ? "hidden" : "visible",
         pointerEvents: progress.get() >= 0.98 ? "auto" : "none",
       }}
     >
       <div ref={alignRef}>
-        <motion.div ref={revealRef} className="bg-background" style={revealStyle}>
-          {children}
+        <motion.div
+          ref={revealRef}
+          className="relative bg-background"
+          style={{
+            scale,
+            opacity,
+            transformOrigin: "50% 50dvh",
+            willChange: inView ? "transform, opacity" : "auto",
+          }}
+        >
+          <motion.div
+            aria-hidden="true"
+            data-scene1-handoff-glow="true"
+            className="scene1-handoff-glow pointer-events-none absolute inset-x-0 top-0 z-0 h-[100dvh]"
+            style={{ opacity: glowOpacity }}
+          />
+          <div className="relative z-10">{children}</div>
         </motion.div>
       </div>
     </div>

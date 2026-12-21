@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -83,23 +82,4 @@
     background: var(--neon-pink);
     color: var(--foreground);
   }
-}
-
-@utility text-neon {
-  background: var(--gradient-neon);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-@utility bg-neon {
-  background: var(--gradient-neon);
-}
-
-@utility glow-pink {
-  box-shadow: var(--glow-pink);
-}
-
-@utility glow-cyan {
-  box-shadow: var(--glow-cyan);
 }

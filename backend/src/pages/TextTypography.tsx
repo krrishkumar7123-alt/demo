@@ -4,11 +4,9 @@ import { toast } from 'sonner'
 import {
   Save,
   RotateCcw,
-  Search,
   UploadCloud,
   CheckCircle2,
   FileEdit,
-  Type,
 } from 'lucide-react'
 
 interface TextEntry {
@@ -19,14 +17,6 @@ interface TextEntry {
 }
 
 const TEXT_ENTRIES: TextEntry[] = [
-  // INTRO
-  {
-    group: 'INTRO',
-    key: 'text.intro.tagline',
-    shortKey: 'intro.tagline',
-    defaultText: 'NOT ANOTHER CLUB. THIS IS GENZONE.',
-  },
-  // HERO
   {
     group: 'HERO',
     key: 'text.hero.line1',
@@ -51,188 +41,17 @@ const TEXT_ENTRIES: TextEntry[] = [
     shortKey: 'hero.subtitle',
     defaultText: 'Where creativity gets louder, ideas get bolder, and possibilities have no limits.',
   },
-  // ABOUT
-  {
-    group: 'ABOUT',
-    key: 'text.about.label',
-    shortKey: 'about.label',
-    defaultText: 'About GenZone',
-  },
-  {
-    group: 'ABOUT',
-    key: 'text.about.heading',
-    shortKey: 'about.heading',
-    defaultText: 'A playground for people who make things.',
-  },
-  {
-    group: 'ABOUT',
-    key: 'text.about.paragraph',
-    shortKey: 'about.paragraph',
-    defaultText:
-      "GenZone is the college's creative and technical club — a crew of designers, coders, filmmakers, artists and curious minds who'd rather build than sit still.",
-  },
-  {
-    group: 'ABOUT',
-    key: 'text.about.story',
-    shortKey: 'about.story',
-    defaultText: '[Placeholder: your club\'s story, mission and founding year go here.]',
-  },
-  {
-    group: 'ABOUT',
-    key: 'text.about.watermark',
-    shortKey: 'about.watermark',
-    defaultText: 'LOUDER BOLDER',
-  },
-  // EVENTS
-  {
-    group: 'EVENTS',
-    key: 'text.events.section_label',
-    shortKey: 'events.section_label',
-    defaultText: 'Events & Activities',
-  },
-  {
-    group: 'EVENTS',
-    key: 'text.events.section_heading',
-    shortKey: 'events.section_heading',
-    defaultText: "What's going down.",
-  },
-  {
-    group: 'EVENTS',
-    key: 'text.events.empty_state',
-    shortKey: 'events.empty_state',
-    defaultText: 'No events yet — check back soon.',
-  },
-  // GALLERY
-  {
-    group: 'GALLERY',
-    key: 'text.gallery.section_label',
-    shortKey: 'gallery.section_label',
-    defaultText: 'GenZone Memories',
-  },
-  {
-    group: 'GALLERY',
-    key: 'text.gallery.section_heading',
-    shortKey: 'gallery.section_heading',
-    defaultText: 'Wall of Memories',
-  },
-  {
-    group: 'GALLERY',
-    key: 'text.gallery.empty_state',
-    shortKey: 'gallery.empty_state',
-    defaultText: 'No photos yet — upload some from the admin panel.',
-  },
-  // PANEL
-  {
-    group: 'PANEL',
-    key: 'text.panel.section_label',
-    shortKey: 'panel.section_label',
-    defaultText: 'Meet the Panel',
-  },
-  {
-    group: 'PANEL',
-    key: 'text.panel.section_heading',
-    shortKey: 'panel.section_heading',
-    defaultText: 'The people behind the noise.',
-  },
-  // FEEDBACK
-  {
-    group: 'FEEDBACK',
-    key: 'text.feedback.section_label',
-    shortKey: 'feedback.section_label',
-    defaultText: 'Suggestions & Feedback',
-  },
-  {
-    group: 'FEEDBACK',
-    key: 'text.feedback.section_heading',
-    shortKey: 'feedback.section_heading',
-    defaultText: 'Got something loud to say?',
-  },
-  {
-    group: 'FEEDBACK',
-    key: 'text.feedback.subtitle',
-    shortKey: 'feedback.subtitle',
-    defaultText: 'Ideas, rants, collabs — drop them here. The panel reads everything.',
-  },
-  {
-    group: 'FEEDBACK',
-    key: 'text.feedback.name_placeholder',
-    shortKey: 'feedback.name_placeholder',
-    defaultText: 'Your name *',
-  },
-  {
-    group: 'FEEDBACK',
-    key: 'text.feedback.email_placeholder',
-    shortKey: 'feedback.email_placeholder',
-    defaultText: 'Email (optional)',
-  },
-  {
-    group: 'FEEDBACK',
-    key: 'text.feedback.message_placeholder',
-    shortKey: 'feedback.message_placeholder',
-    defaultText: 'Your message *',
-  },
-  {
-    group: 'FEEDBACK',
-    key: 'text.feedback.submit_button',
-    shortKey: 'feedback.submit_button',
-    defaultText: 'Send it',
-  },
-  {
-    group: 'FEEDBACK',
-    key: 'text.feedback.success_prefix',
-    shortKey: 'feedback.success_prefix',
-    defaultText: 'Thanks',
-  },
-  {
-    group: 'FEEDBACK',
-    key: 'text.feedback.success_suffix',
-    shortKey: 'feedback.success_suffix',
-    defaultText: '! Your',
-  },
-  // FOOTER
-  {
-    group: 'FOOTER',
-    key: 'text.footer.tagline',
-    shortKey: 'footer.tagline',
-    defaultText: 'Not another club.',
-  },
-  {
-    group: 'FOOTER',
-    key: 'text.footer.copyright_prefix',
-    shortKey: 'footer.copyright_prefix',
-    defaultText: '©',
-  },
-  {
-    group: 'FOOTER',
-    key: 'text.footer.contact_label',
-    shortKey: 'footer.contact_label',
-    defaultText: 'Contact',
-  },
-  {
-    group: 'FOOTER',
-    key: 'text.footer.follow_label',
-    shortKey: 'footer.follow_label',
-    defaultText: 'Follow',
-  },
-  {
-    group: 'FOOTER',
-    key: 'text.footer.scroll_label',
-    shortKey: 'footer.scroll_label',
-    defaultText: 'Scroll to explore',
-  },
 ]
+
+const HERO_TEXT_KEYS = TEXT_ENTRIES.map((e) => e.key)
 
 export default function TextTypography() {
   const [values, setValues] = useState<Record<string, string>>({})
   const [publishedValues, setPublishedValues] = useState<Record<string, string>>({})
   const [draftKeys, setDraftKeys] = useState<Set<string>>(new Set())
-  const [search, setSearch] = useState('')
-  const [selectedGroup, setSelectedGroup] = useState<string>('ALL')
   const [loading, setLoading] = useState(true)
   const [savingKey, setSavingKey] = useState<string | null>(null)
   const [publishingAll, setPublishingAll] = useState(false)
-
-  const groups = ['ALL', 'INTRO', 'HERO', 'ABOUT', 'EVENTS', 'GALLERY', 'PANEL', 'FEEDBACK', 'FOOTER']
 
   useEffect(() => {
     fetchTexts()
@@ -244,7 +63,7 @@ export default function TextTypography() {
       const { data, error } = await supabase
         .from('site_config')
         .select('key, status, value')
-        .like('key', 'text.%')
+        .in('key', HERO_TEXT_KEYS)
 
       if (error) throw error
 
@@ -275,9 +94,9 @@ export default function TextTypography() {
       setValues(valMap)
       setPublishedValues(pubMap)
       setDraftKeys(drafts)
-    } catch (err: any) {
-      console.warn('Error fetching texts from site_config:', err.message)
-      // Populate defaults
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err)
+      console.warn('Error fetching hero text overrides from site_config:', msg)
       const defaults: Record<string, string> = {}
       TEXT_ENTRIES.forEach((e) => {
         defaults[e.key] = e.defaultText
@@ -305,13 +124,13 @@ export default function TextTypography() {
           value: { text: textVal },
           updated_at: new Date().toISOString(),
         },
-        { onConflict: 'key,status' }
+        { onConflict: 'key,status' },
       )
       if (error) throw error
       setDraftKeys((prev) => new Set(prev).add(key))
       toast.success('Saved as draft!')
-    } catch (err: any) {
-      toast.error('Failed to save draft: ' + err.message)
+    } catch (err: unknown) {
+      toast.error('Failed to save draft: ' + (err instanceof Error ? err.message : String(err)))
     } finally {
       setSavingKey(null)
     }
@@ -322,7 +141,6 @@ export default function TextTypography() {
     try {
       const textVal = values[key] ?? ''
       const now = new Date().toISOString()
-      // Upsert published
       const { error: pubError } = await supabase.from('site_config').upsert(
         {
           key,
@@ -330,11 +148,10 @@ export default function TextTypography() {
           value: { text: textVal },
           updated_at: now,
         },
-        { onConflict: 'key,status' }
+        { onConflict: 'key,status' },
       )
       if (pubError) throw pubError
 
-      // Remove draft row if exists
       await supabase.from('site_config').delete().eq('key', key).eq('status', 'draft')
 
       setPublishedValues((prev) => ({ ...prev, [key]: textVal }))
@@ -344,8 +161,8 @@ export default function TextTypography() {
         return next
       })
       toast.success('Published live!')
-    } catch (err: any) {
-      toast.error('Failed to publish: ' + err.message)
+    } catch (err: unknown) {
+      toast.error('Failed to publish: ' + (err instanceof Error ? err.message : String(err)))
     } finally {
       setSavingKey(null)
     }
@@ -377,7 +194,6 @@ export default function TextTypography() {
       const { error } = await supabase.from('site_config').upsert(rows, { onConflict: 'key,status' })
       if (error) throw error
 
-      // Clean up drafts
       await supabase.from('site_config').delete().in('key', keysToPublish).eq('status', 'draft')
 
       const updatedPub = { ...publishedValues }
@@ -387,34 +203,25 @@ export default function TextTypography() {
       setPublishedValues(updatedPub)
       setDraftKeys(new Set())
       toast.success(`Published all ${keysToPublish.length} drafts!`)
-    } catch (err: any) {
-      toast.error('Failed to publish all drafts: ' + err.message)
+    } catch (err: unknown) {
+      toast.error('Failed to publish all drafts: ' + (err instanceof Error ? err.message : String(err)))
     } finally {
       setPublishingAll(false)
     }
   }
 
-  const filteredEntries = TEXT_ENTRIES.filter((item) => {
-    const matchesGroup = selectedGroup === 'ALL' || item.group === selectedGroup
-    const query = search.toLowerCase()
-    const matchesSearch =
-      item.shortKey.toLowerCase().includes(query) ||
-      (values[item.key] ?? '').toLowerCase().includes(query) ||
-      item.group.toLowerCase().includes(query)
-    return matchesGroup && matchesSearch
-  })
-
   return (
-    <div className="p-6 md:p-10 max-w-6xl mx-auto space-y-8">
+    <div className="p-6 md:p-10 max-w-4xl mx-auto space-y-8">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border pb-6">
         <div>
           <p className="font-mono text-xs text-cyan tracking-[0.3em] uppercase mb-1">
-            05 — Text & Typography
+            Site Design — Hero Text Style
           </p>
-          <h1 className="font-display text-3xl font-black uppercase">Website Text Strings</h1>
+          <h1 className="font-display text-3xl font-black uppercase">Hero Text Style</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Edit all public website text strings, placeholders, and labels with draft & publish control.
+            Override the 4 live Hero headline and subtitle strings with draft &amp; publish control.
+            Values published here take priority over the fallback fields in Hero.
           </p>
         </div>
 
@@ -431,56 +238,20 @@ export default function TextTypography() {
         </div>
       </div>
 
-      {/* Filters & Search */}
-      <div className="space-y-4">
-        {/* Search Input */}
-        <div className="relative">
-          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by key name or text content…"
-            className="w-full bg-charcoal border border-border rounded-xl pl-11 pr-4 py-3 text-sm font-mono focus:outline-none focus:border-cyan text-foreground placeholder:text-muted-foreground/60 transition-all"
-          />
-        </div>
-
-        {/* Section Tabs */}
-        <div className="flex flex-wrap gap-2">
-          {groups.map((grp) => (
-            <button
-              key={grp}
-              type="button"
-              onClick={() => setSelectedGroup(grp)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-mono uppercase tracking-wider transition-all ${
-                selectedGroup === grp
-                  ? 'bg-cyan text-background font-bold shadow'
-                  : 'bg-charcoal border border-border text-muted-foreground hover:text-white hover:border-cyan/40'
-              }`}
-            >
-              {grp}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/* Rows */}
       {loading ? (
         <div className="space-y-4">
-          {Array.from({ length: 6 }).map((_, i) => (
+          {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="animate-pulse h-28 bg-charcoal/50 rounded-xl border border-border" />
           ))}
         </div>
       ) : (
         <div className="space-y-4">
-          {filteredEntries.map((item) => {
+          {TEXT_ENTRIES.map((item) => {
             const currentVal = values[item.key] ?? ''
             const isDraft = draftKeys.has(item.key)
             const isSaving = savingKey === item.key
-            const isLong =
-              item.key.includes('paragraph') ||
-              item.key.includes('story') ||
-              item.key.includes('subtitle')
+            const isLong = item.key.includes('subtitle')
 
             return (
               <div
@@ -571,12 +342,6 @@ export default function TextTypography() {
               </div>
             )
           })}
-
-          {filteredEntries.length === 0 && (
-            <div className="p-12 text-center text-muted-foreground font-mono text-sm bg-charcoal/30 rounded-xl border border-border">
-              No matching text strings found for "{search}".
-            </div>
-          )}
         </div>
       )}
     </div>

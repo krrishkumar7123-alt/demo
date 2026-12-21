@@ -4,15 +4,12 @@ import { toast } from 'sonner'
 import { Save } from 'lucide-react'
 
 const SECTION_KEYS = [
-  'events_label', 'events_heading',
   'gallery_label', 'gallery_heading',
   'panel_label', 'panel_heading',
   'feedback_label', 'feedback_heading', 'feedback_subtitle',
 ]
 
 const SECTION_LABELS: Record<string, string> = {
-  events_label:      'Events — Section Tag',
-  events_heading:    'Events — Heading',
   gallery_label:     'Gallery — Section Tag',
   gallery_heading:   'Gallery — Heading',
   panel_label:       'Panel — Section Tag',
@@ -23,8 +20,6 @@ const SECTION_LABELS: Record<string, string> = {
 }
 
 const SECTION_DEFAULTS: Record<string, string> = {
-  events_label:      'Events & Activities',
-  events_heading:    "What's going down.",
   gallery_label:     'GenZone Memories',
   gallery_heading:   'Wall of Memories',
   panel_label:       'Meet the Panel',
@@ -69,7 +64,6 @@ export default function SectionHeadingsAdmin() {
   }
 
   const sections = [
-    { title: 'Events', keys: ['events_label', 'events_heading'] },
     { title: 'Gallery', keys: ['gallery_label', 'gallery_heading'] },
     { title: 'Panel / Team', keys: ['panel_label', 'panel_heading'] },
     { title: 'Feedback', keys: ['feedback_label', 'feedback_heading', 'feedback_subtitle'] },

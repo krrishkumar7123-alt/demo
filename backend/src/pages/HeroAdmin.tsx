@@ -146,9 +146,12 @@ export default function HeroAdmin() {
       <div className="space-y-10">
         {/* Hero text fields */}
         <section>
-          <h2 className="font-mono text-xs text-muted-foreground uppercase tracking-widest mb-6 pb-2 border-b border-border">
+          <h2 className="font-mono text-xs text-muted-foreground uppercase tracking-widest mb-2 pb-2 border-b border-border">
             Headline & Subtitle
           </h2>
+          <p className="font-mono text-xs text-muted-foreground mb-6">
+            If a value is set in Hero Text Style, it overrides these fields.
+          </p>
           <div className="space-y-5">
             {HERO_KEYS.map((key) => {
               const val = changed[key] ?? settings[key] ?? ''

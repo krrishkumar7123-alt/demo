@@ -4,6 +4,7 @@ import { useAuth } from '@/lib/auth'
 import {
   LayoutDashboard,
   Calendar,
+  Newspaper,
   Images,
   FolderOpen,
   Users,
@@ -11,41 +12,75 @@ import {
   Settings,
   LogOut,
   Zap,
-  Info,
   Layers,
   Sparkles,
-  Sliders,
   Type,
-  LayoutTemplate,
   PanelBottom,
   CreditCard,
-  Box,
-  Quote,
   Orbit,
+  Smartphone,
+  Tv,
+  type LucideIcon,
 } from 'lucide-react'
 
-const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/events', label: 'Events', icon: Calendar, end: false },
-  { to: '/gallery', label: 'Gallery', icon: Images, end: false },
-  { to: '/gallery/albums', label: 'Albums', icon: FolderOpen, end: false },
-  { to: '/panel', label: 'Panel', icon: Users, end: false },
-  { to: '/panel/popup-design', label: 'Panel Popup', icon: Layers, end: false },
-  { to: '/panel/3d-cards', label: '3D ID Cards', icon: CreditCard, end: false },
-  { to: '/feedback', label: 'Feedback', icon: MessageSquare, end: false },
-  { to: '/about/cube', label: 'About Cube', icon: Box, end: false },
-  { to: '/messages', label: 'Messages', icon: Quote, end: false },
-  { to: '/about/layout', label: 'About Layout', icon: LayoutTemplate, end: false },
-  { to: '/footer', label: 'Footer', icon: PanelBottom, end: false },
-  { to: '/text-typography', label: 'Text & Typography', icon: Type, end: false },
-  { to: '/intro', label: 'Intro Splash', icon: Sparkles, end: false },
-  { to: '/global-controls', label: 'Global Controls', icon: Sliders, end: false },
-  { to: '/settings', label: 'Settings', icon: Settings, end: false },
-  { to: '/settings/hero', label: 'Hero', icon: Zap, end: false },
-  { to: '/settings/hero/3d-scroll', label: 'Hero 3D Scroll', icon: Orbit, end: false },
-  { to: '/settings/about', label: 'About', icon: Info, end: false },
-  { to: '/settings/sections', label: 'Sections', icon: Layers, end: false },
+interface NavItem {
+  to: string
+  label: string
+  icon: LucideIcon
+  end: boolean
+}
+
+interface NavGroup {
+  heading: string
+  items: NavItem[]
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    heading: 'Overview',
+    items: [
+      { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    ],
+  },
+  {
+    heading: 'Content',
+    items: [
+      { to: '/events', label: 'Events', icon: Calendar, end: true },
+      { to: '/events/newspaper', label: 'GenZone Times', icon: Newspaper, end: false },
+      { to: '/gallery', label: 'Gallery', icon: Images, end: false },
+      { to: '/gallery/albums', label: 'Albums', icon: FolderOpen, end: false },
+      { to: '/panel', label: 'Panel', icon: Users, end: true },
+    ],
+  },
+  {
+    heading: 'Site Design',
+    items: [
+      { to: '/settings/hero', label: 'Hero', icon: Zap, end: true },
+      { to: '/text-typography', label: 'Hero Text Style', icon: Type, end: false },
+      { to: '/settings/hero/3d-scroll', label: 'Hero 3D Scroll', icon: Orbit, end: false },
+      { to: '/intro', label: 'Intro Splash', icon: Sparkles, end: false },
+      { to: '/scene2/chat', label: 'About Chat & Cards', icon: Smartphone, end: false },
+      { to: '/scene2/tv', label: 'Testimonials TV', icon: Tv, end: false },
+      { to: '/panel/3d-cards', label: '3D ID Cards', icon: CreditCard, end: false },
+      { to: '/settings/sections', label: 'Section Headings', icon: Layers, end: false },
+      { to: '/footer', label: 'Footer', icon: PanelBottom, end: false },
+    ],
+  },
+  {
+    heading: 'Inbox',
+    items: [
+      { to: '/feedback', label: 'Feedback', icon: MessageSquare, end: false },
+    ],
+  },
+  {
+    heading: 'Account',
+    items: [
+      { to: '/settings', label: 'Settings', icon: Settings, end: true },
+    ],
+  },
 ]
+
+const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items)
 
 export default function Layout() {
   const navigate = useNavigate()
@@ -71,28 +106,35 @@ export default function Layout() {
           </p>
         </div>
 
-        {/* Nav */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2 rounded-xl font-mono text-xs tracking-wide transition-all ${
-                  isActive
-                    ? 'text-cyan bg-cyan/10 border-l-2 border-cyan pl-[10px]'
-                    : 'text-muted-foreground hover:text-white hover:bg-border/40 border-l-2 border-transparent pl-[10px]'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <item.icon size={15} className={isActive ? 'text-cyan' : ''} />
-                  {item.label}
-                </>
-              )}
-            </NavLink>
+        {/* Grouped Nav */}
+        <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.heading} className="space-y-1">
+              <p className="px-3 pb-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground/70">
+                {group.heading}
+              </p>
+              {group.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-2 rounded-xl font-mono text-xs tracking-wide transition-all ${
+                      isActive
+                        ? 'text-cyan bg-cyan/10 border-l-2 border-cyan pl-[10px]'
+                        : 'text-muted-foreground hover:text-white hover:bg-border/40 border-l-2 border-transparent pl-[10px]'
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <item.icon size={15} className={isActive ? 'text-cyan' : ''} />
+                      {item.label}
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
 
@@ -119,7 +161,7 @@ export default function Layout() {
 
         {/* Bottom nav (mobile) */}
         <nav className="md:hidden fixed bottom-0 inset-x-0 bg-sidebar border-t border-border flex items-center overflow-x-auto px-2 py-2 z-40">
-          {NAV_ITEMS.map((item) => (
+          {ALL_NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
