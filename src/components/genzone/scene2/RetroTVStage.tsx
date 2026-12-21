@@ -36,6 +36,16 @@ export function RetroTVStage({ className }: RetroTVStageProps) {
   const [stepSignal, setStepSignal] = useState<TVStepSignal | null>(null);
   const [readerOpen, setReaderOpen] = useState(false);
 
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
   useEffect(() => {
     setIsPaused(!autoplayDefaultOn);
   }, [autoplayDefaultOn]);
@@ -85,10 +95,10 @@ export function RetroTVStage({ className }: RetroTVStageProps) {
     };
   }, []);
 
-  // Entrance ramp (as TV track scrolls into view from the darkened phone hand-off)
+  // Smooth early entrance ramp (starts already visible so there's zero black void after the phone)
   const { scrollYProgress: entranceProgress } = useScroll({
     target: trackRef,
-    offset: ["start 85%", "start start"],
+    offset: ["start 100%", "start 20%"],
   });
 
   // Pinned horizontal travel progress across the testimonial carousel
@@ -97,19 +107,18 @@ export function RetroTVStage({ className }: RetroTVStageProps) {
     offset: ["start start", "end end"],
   });
 
-  const tvScale = useTransform(entranceProgress, [0, 1], [0.84, 1]);
-  const tvY = useTransform(entranceProgress, [0, 1], [54, 0]);
-  const tvOpacity = useTransform(entranceProgress, [0, 0.72, 1], [0, 0.9, 1]);
-  const headingY = useTransform(entranceProgress, [0, 1], [28, 0]);
-  const headingOpacity = useTransform(entranceProgress, [0.1, 0.85, 1], [0, 0.92, 1]);
-  const glowOpacity = useTransform(entranceProgress, [0, 1], [0.1, 1]);
+  // Avoid scaling the CRT container on mobile scroll to prevent clipping/container-query re-rasterization jank
+  const tvScale = useTransform(entranceProgress, [0, 1], isMobile ? [1, 1] : [0.94, 1]);
+  const tvY = useTransform(entranceProgress, [0, 1], isMobile ? [20, 0] : [26, 0]);
+  const tvOpacity = useTransform(entranceProgress, [0, 0.55, 1], [0.72, 0.96, 1]);
+  const headingY = useTransform(entranceProgress, [0, 1], [14, 0]);
+  const headingOpacity = useTransform(entranceProgress, [0, 0.55, 1], [0.78, 0.98, 1]);
+  const glowOpacity = useTransform(entranceProgress, [0, 1], [0.55, 1]);
 
   useMotionValueEvent(entranceProgress, "change", (latest) => {
     if (reduce) return;
-    if (latest >= 0.35 && !poweredOn) {
+    if (latest >= 0.08 && !poweredOn) {
       setPoweredOn(true);
-    } else if (latest < 0.05 && poweredOn) {
-      setPoweredOn(false);
     }
   });
 
@@ -139,8 +148,8 @@ export function RetroTVStage({ className }: RetroTVStageProps) {
       <div className="relative z-10 flex w-full max-w-5xl flex-col items-center">
         {/* Heading directly above the retro TV (Voices label removed per request) */}
         <motion.div
-          className="mb-6 flex flex-col items-center text-center sm:mb-8"
-          style={reduce ? {} : { y: headingY, opacity: headingOpacity }}
+          className="mb-4 flex flex-col items-center text-center sm:mb-5"
+          style={reduce ? {} : { y: headingY, opacity: headingOpacity, willChange: "transform, opacity" }}
         >
           <h2 className="s2-tv-heading max-w-3xl font-display text-[clamp(1.25rem,3vw,2.35rem)] font-black uppercase leading-[1.02] tracking-tight text-white">
             {tvHeading}
@@ -150,7 +159,11 @@ export function RetroTVStage({ className }: RetroTVStageProps) {
         {/* RGB LED Tube Retro TV chassis with interactive hardware controls + testimonial carousel */}
         <motion.div
           className="flex w-full flex-col items-center"
-          style={reduce ? {} : { scale: tvScale, y: tvY, opacity: tvOpacity }}
+          style={
+            reduce
+              ? {}
+              : { scale: tvScale, y: tvY, opacity: tvOpacity, willChange: "transform, opacity" }
+          }
           data-s2tv-stage-tv="true"
         >
           <RetroTVFrame
@@ -205,9 +218,9 @@ export function RetroTVStage({ className }: RetroTVStageProps) {
     <div
       ref={trackRef}
       data-scene2-tv-track="true"
-      className={`relative h-[240dvh] w-full overflow-x-clip bg-[#050508] ${className ?? ""}`}
+      className={`relative -mt-[2dvh] h-[200dvh] w-full overflow-x-clip bg-[#050508] md:-mt-[4dvh] md:h-[220dvh] ${className ?? ""}`}
     >
-      <div className="sticky top-0 flex h-[100dvh] w-full flex-col items-center justify-center overflow-clip px-1 pb-4 pt-[78px] sm:px-6 sm:pt-[84px]">
+      <div className="sticky top-0 flex h-[100dvh] w-full flex-col items-center justify-center overflow-clip px-1 pb-4 pt-[72px] sm:px-6 sm:pt-[76px]">
         {content}
       </div>
     </div>

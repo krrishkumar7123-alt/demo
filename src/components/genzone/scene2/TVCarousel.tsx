@@ -393,7 +393,7 @@ export function TVCarousel({
         const entry = entries[0];
         if (entry) setInView(entry.isIntersecting);
       },
-      { threshold: 0.02 },
+      { threshold: 0.15 },
     );
     io.observe(el);
     return () => io.disconnect();
