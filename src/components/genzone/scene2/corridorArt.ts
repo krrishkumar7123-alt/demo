@@ -1096,3 +1096,100 @@ export function createDavidPosterCanvas(): HTMLCanvasElement {
   return c;
 }
 
+/**
+ * Pre-rendered rough dark stone slab texture used inside the 4 carved wall/ceiling/floor niches.
+ * Generated once on client mount (never animated!).
+ */
+export function createStoneSlabDataUrl(): string {
+  const w = 512;
+  const h = 384;
+  const [c, ctx] = makeCanvas(w, h);
+  let seed = 314159;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  ctx.fillStyle = "#221917";
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle carved stone mineral veining & weathered patches
+  for (let i = 0; i < 65; i += 1) {
+    const x = rand() * w;
+    const y = rand() * h;
+    const r = 28 + rand() * 84;
+    const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+    const warm = rand() > 0.45;
+    g.addColorStop(0, warm ? "rgba(74,56,48,0.22)" : "rgba(12,10,10,0.28)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  // Fine mineral grain / chisel specks
+  for (let i = 0; i < 6000; i += 1) {
+    const x = rand() * w;
+    const y = rand() * h;
+    ctx.fillStyle = rand() > 0.52 ? "rgba(220,192,164,0.065)" : "rgba(6,5,5,0.2)";
+    ctx.fillRect(x, y, rand() > 0.8 ? 2.5 : 1.5, 1.5);
+  }
+
+  // Faint masonry hairline cracks inside the recessed slab
+  ctx.strokeStyle = "rgba(8,6,6,0.42)";
+  ctx.lineWidth = 1.2;
+  for (let k = 0; k < 5; k += 1) {
+    let cx = rand() * w;
+    let cy = rand() * h;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    for (let s = 0; s < 8; s += 1) {
+      cx += (rand() - 0.5) * 44;
+      cy += (rand() - 0.5) * 32;
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+  }
+
+  return c.toDataURL("image/png");
+}
+
+/**
+ * Static brick-mortar speckle mask applied over spray-painted graffiti so brick mortar
+ * seams and pitted concrete show naturally through the paint without animating any filter.
+ */
+export function createBrickMortarMaskDataUrl(): string {
+  const w = 256;
+  const h = 128;
+  const [c, ctx] = makeCanvas(w, h);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, w, h);
+
+  // Darken horizontal & vertical mortar seams so spray paint breaks naturally over bricks
+  ctx.fillStyle = "rgba(0,0,0,0.42)";
+  const rows = 4;
+  const cols = 4;
+  const bh = h / rows;
+  const bw = w / cols;
+  for (let r = 0; r < rows; r += 1) {
+    ctx.fillRect(0, r * bh, w, 3.2);
+    const off = r % 2 === 0 ? 0 : bw * 0.5;
+    for (let col = 0; col <= cols; col += 1) {
+      ctx.fillRect(col * bw + off, r * bh, 3.2, bh);
+    }
+  }
+
+  // Subtle pitting speckle
+  let seed = 882211;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 1600; i += 1) {
+    const x = rand() * w;
+    const y = rand() * h;
+    ctx.fillStyle = `rgba(0,0,0,${(0.15 + rand() * 0.35).toFixed(2)})`;
+    ctx.fillRect(x, y, 2, 2);
+  }
+  return c.toDataURL("image/png");
+}
+

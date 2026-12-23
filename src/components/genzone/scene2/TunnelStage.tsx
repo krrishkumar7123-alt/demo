@@ -5,7 +5,7 @@ import {
   useTransform,
   type MotionValue,
 } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { supabase } from "@/lib/supabase";
 import { useSiteConfig } from "@/lib/config-context";
 import { sortVisibleVoices, type AboutVoiceMessage } from "@/content/aboutVoices";
@@ -18,20 +18,23 @@ import {
   type Scene2ChatTurn,
   type Scene2InfoCard,
 } from "./constants";
+import { createBrickMortarMaskDataUrl, createStoneSlabDataUrl } from "./corridorArt";
 import { RetroTVFrame } from "./RetroTVFrame";
 import { RetroTVStage } from "./RetroTVStage";
 import { TVCarousel, type TVStepSignal } from "./TVCarousel";
 import {
   CRT_BEATS,
+  GRAFFITI_WINDOWS,
   KEYS,
   PILLAR_PLACEMENTS,
   PITCH,
-  SIGNAGE_FRACS,
   STATION,
   TRAVEL,
   YAW,
+  getFlushNicheGeometries,
   getTunnelMetrics,
   interpolateKeyframes,
+  type FlushNicheGeometry,
   type PillarPlacement,
   type TunnelStationKey,
 } from "./timeline";
@@ -65,80 +68,262 @@ function formatPillarLabel(card: Scene2InfoCard, idx: number): string {
 }
 
 /**
- * Single entrance signage line reusing admin-editable `scene2_chat_turns`.
+ * Custom sprayed SVG spilling-teacup tag (replaces the ☕ emoji inside admin tea lines).
  */
-function TunnelSignageLine({
+function SpillingTeacupTag({ color }: { color: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 92 108"
+      className="inline-block h-[1.5em] w-[1.28em] align-middle"
+      style={{ marginLeft: "0.14em", marginBottom: "-0.3em", filter: "drop-shadow(3px 4px 0 #070507)" }}
+    >
+      {/* Tilted sprayed cup */}
+      <g transform="rotate(26 42 38)">
+        <path
+          d="M16 24h44l-5 30c-1 7-7 12-14 12H35c-7 0-13-5-14-12L16 24Z"
+          fill="#fff5fa"
+          stroke={color}
+          strokeWidth="5"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M58 30h8c7 0 11 5 9 11-2 6-8 9-16 8"
+          fill="none"
+          stroke={color}
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+      </g>
+      {/* Painted tea splash pouring out toward the floor */}
+      <path
+        d="M58 46c10 4 19 14 17 24-2 8-6 12-7 22-1 5-6 5-7 0-1-9 2-14-4-20-6 6-5 14-8 19-2 3-6 2-6-2 0-9 5-16 4-23-4 2-9 2-11-3 7-4 14-10 22-17Z"
+        fill={color}
+      />
+      <circle cx="77" cy="92" r="3.5" fill={color} />
+      <circle cx="52" cy="100" r="2.6" fill="#fff5fa" />
+    </svg>
+  );
+}
+
+/**
+ * Splits admin text dynamically so "TEA" scales ~2x and any coffee/tea emoji renders as the painted SVG teacup tag.
+ */
+function renderGraffitiText(text: string, colorHex: string, bigLine: boolean) {
+  const cleaned = text.replace(/\uFE0F/g, "");
+  const parts = cleaned.split(/(\btea\b|☕)/gi);
+  return parts.map((part, idx) => {
+    if (part === "☕") {
+      return <SpillingTeacupTag key={`cup-${idx}`} color={colorHex} />;
+    }
+    if (part.toLowerCase() === "tea") {
+      return (
+        <span
+          key={`tea-${idx}`}
+          className="inline-block px-1 align-baseline text-white"
+          style={{
+            fontSize: bigLine ? "1.92em" : "1.55em",
+            lineHeight: 0.85,
+            color: "#fff8fc",
+            textShadow: `-2px -2px 0 ${colorHex}, 5px 6px 0 #070507, 0 0 26px ${colorHex}`,
+            transform: "rotate(-4deg)",
+          }}
+        >
+          {part}
+        </span>
+      );
+    }
+    return <span key={`txt-${idx}`}>{part}</span>;
+  });
+}
+
+/**
+ * Scroll-linked spray-painted graffiti on the raw entrance brick walls.
+ * Reveals strictly left-to-right behind a moving mist cloud, followed by paint drips and doodles.
+ */
+function TunnelGraffitiTag({
   text,
   p,
-  frac,
+  windowRange,
   L,
-  idx,
+  side,
+  depthFrac,
+  yOffset,
+  tiltDeg,
+  accent,
+  isPrimary,
   portrait,
   roomHalfW,
 }: {
   text: string;
   p: MotionValue<number>;
-  frac: number;
+  windowRange: { start: number; end: number };
   L: number;
-  idx: number;
+  side: "left" | "right";
+  depthFrac: number;
+  yOffset: number;
+  tiltDeg: number;
+  accent: "pink" | "lime" | "cyan";
+  isPrimary: boolean;
   portrait: boolean;
   roomHalfW: number;
 }) {
-  const start = Math.max(0, frac - 0.045);
-  const peak = Math.min(0.95, frac + 0.008);
-  const end = Math.min(0.98, frac + 0.055);
-  const opacity = useTransform(p, [start, peak, end], [0, 0.94, 0]);
-  const zPos = -(frac * L + (portrait ? 340 : 420));
-  const yOffset = portrait ? (idx % 2 === 0 ? -155 : 150) : idx % 2 === 0 ? -160 : 145;
-  const xOffset = portrait ? 0 : idx % 2 === 0 ? -roomHalfW * 0.14 : roomHalfW * 0.14;
+  const t = useTransform(p, [windowRange.start, windowRange.end], [0, 1]);
+  const clipPath = useTransform(t, (v) => `inset(-28% ${(1 - v) * 100}% -48% -6%)`);
+  const mistX = useTransform(t, (v) => `${Math.min(100, Math.max(0, v * 100)).toFixed(1)}%`);
+  const mistOpacity = useTransform(t, [0, 0.06, 0.92, 1], [0, 0.95, 0.9, 0]);
+  const dripScaleY = useTransform(t, [0.7, 1], [0, 1]);
+  const doodleScale = useTransform(t, [0.65, 1], [0, 1]);
+  const doodleOpacity = useTransform(t, [0.65, 0.92], [0, 0.96]);
+
+  const colorHex = accent === "pink" ? "#ff2a94" : accent === "lime" ? "#c2ff2e" : "#1be8ff";
+  const mistColor =
+    accent === "pink"
+      ? "rgba(255,42,148,0.52)"
+      : accent === "lime"
+        ? "rgba(194,255,46,0.48)"
+        : "rgba(27,232,255,0.5)";
+
+  const zPos = -depthFrac * L;
+  const xPos = side === "left" ? -roomHalfW + 8 : roomHalfW - 8;
+  const rotY = side === "left" ? 90 : -90;
+  const widthPx = portrait ? (isPrimary ? 270 : 240) : isPrimary ? 440 : 370;
 
   return (
-    <motion.div
+    <div
       aria-hidden="true"
-      className="s2-tunnel-sign pointer-events-none absolute left-1/2 top-1/2 max-w-[min(86vw,540px)] px-5 py-2.5 text-center"
+      data-tunnel-graffiti={side}
+      className="s2-graffiti pointer-events-none absolute left-1/2 top-1/2"
       style={{
-        opacity,
-        transform: `translate3d(-50%, -50%, ${zPos}px) translate3d(${xOffset}px, ${yOffset}px, 0)`,
+        width: `${widthPx}px`,
+        transform: `translate3d(-50%, -50%, ${zPos}px) translate3d(${xPos}px, ${yOffset}px, 0) rotateY(${rotY}deg) rotateZ(${tiltDeg}deg)`,
       }}
     >
-      <p className="font-mono text-[13px] font-semibold tracking-[0.06em] text-white sm:text-[15px]">
-        {text}
-      </p>
-    </motion.div>
+      <div className="relative overflow-visible">
+        {/* Painted doodles (crown, arrow, stars, sparkles) popping in last */}
+        {isPrimary && (
+          <motion.svg
+            viewBox="0 0 120 44"
+            className={`absolute -top-9 ${side === "left" ? "left-1" : "right-1"} h-8 w-20 sm:h-10 sm:w-24`}
+            style={{ opacity: doodleOpacity, scale: doodleScale, transformOrigin: "center bottom" }}
+          >
+            <path
+              d="M12 36L8 12l24 14 28-20 26 20 22-14-4 24Z"
+              fill="none"
+              stroke={accent === "pink" ? "#c2ff2e" : "#ff2a94"}
+              strokeWidth="4.5"
+              strokeLinejoin="round"
+            />
+            {!portrait && (
+              <>
+                <circle cx="10" cy="7" r="4" fill="#1be8ff" />
+                <circle cx="60" cy="3" r="4" fill="#fff8fc" />
+                <circle cx="108" cy="7" r="4" fill="#c2ff2e" />
+              </>
+            )}
+          </motion.svg>
+        )}
+
+        {/* Reveal mask: letters paint directly onto brick left-to-right */}
+        <motion.div style={{ clipPath }}>
+          <p
+            className={`${isPrimary ? "s2-graffiti-paint" : "s2-graffiti-marker"} s2-graffiti--${accent} break-words`}
+            style={{
+              fontSize: isPrimary
+                ? portrait
+                  ? "26px"
+                  : "40px"
+                : portrait
+                  ? "18px"
+                  : "26px",
+            }}
+          >
+            {renderGraffitiText(text, colorHex, isPrimary)}
+          </p>
+        </motion.div>
+
+        {/* Travelling spray-can mist cloud */}
+        <motion.span
+          className="pointer-events-none absolute top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full"
+          style={{
+            left: mistX,
+            opacity: mistOpacity,
+            background: `radial-gradient(circle, rgba(255,255,255,0.68) 0%, ${mistColor} 32%, transparent 70%)`,
+          }}
+        />
+
+        {/* Paint drips extending downward after the line completes */}
+        {isPrimary && (
+          <div className="pointer-events-none absolute inset-x-4 top-[96%] flex justify-around">
+            <motion.span
+              className="s2-graffiti-drip h-9 w-[5px]"
+              style={{ backgroundColor: colorHex, scaleY: dripScaleY }}
+            />
+            <motion.span
+              className="s2-graffiti-drip h-14 w-[6px]"
+              style={{ backgroundColor: colorHex, scaleY: dripScaleY }}
+            />
+            {!portrait && (
+              <motion.span
+                className="s2-graffiti-drip h-10 w-[4px]"
+                style={{ backgroundColor: colorHex, scaleY: dripScaleY }}
+              />
+            )}
+            <motion.span
+              className="s2-graffiti-drip h-7 w-[5px]"
+              style={{ backgroundColor: colorHex, scaleY: dripScaleY }}
+            />
+          </div>
+        )}
+
+        {/* Secondary corner sparkle doodle tucked away from the adjacent stone niche */}
+        {isPrimary && !portrait && (
+          <motion.svg
+            viewBox="0 0 64 64"
+            className={`absolute -bottom-6 ${side === "left" ? "-left-8" : "-right-8"} h-10 w-10`}
+            style={{ opacity: doodleOpacity, scale: doodleScale }}
+          >
+            <path
+              d="M32 4l6 20 22 6-22 6-6 24-6-24-22-6 22-6Z"
+              fill={accent === "lime" ? "#1be8ff" : "#c2ff2e"}
+            />
+          </motion.svg>
+        )}
+      </div>
+    </div>
   );
 }
 
 /**
- * Real HTML pillar panel mounted in CSS 3D space aligned to its WebGL wall.
- * Tilts 55° on landscape desktop and 25° pulled inward on portrait mobile.
+ * Recessed stone slab niche mounted 100% FLAT onto its architectural wall, ceiling, or floor plane.
+ * Never floats, never billboards, never crosses the Retro TV during final approach.
  */
-function TunnelPillarPanel({
+function TunnelStoneNiche({
   card,
   extraCards,
   placement,
+  geom,
   index,
   p,
-  L,
   portrait,
   roomHalfW,
   roomHalfH,
-  panelTiltDeg,
 }: {
   card: Scene2InfoCard;
   extraCards: readonly Scene2InfoCard[];
   placement: PillarPlacement;
+  geom: FlushNicheGeometry;
   index: number;
   p: MotionValue<number>;
-  L: number;
   portrait: boolean;
   roomHalfW: number;
   roomHalfH: number;
-  panelTiltDeg: number;
 }) {
+  // Smooth fade strictly so distant/passed carvings settle quietly & zero overlap occurs at TV landing
   const opacity = useTransform(
     p,
-    [placement.approachStart, placement.dwellStart, placement.dwellEnd, placement.exitEnd],
-    [0, 1, 1, 0],
+    [placement.approachStart - 0.04, placement.approachStart + 0.04, placement.dwellEnd + 0.03, placement.exitEnd + 0.03],
+    [0.12, 1, 1, 0],
   );
   const [interactive, setInteractive] = useState(false);
 
@@ -147,68 +332,79 @@ function TunnelPillarPanel({
     setInteractive((prev) => (prev === inside ? prev : inside));
   });
 
-  // Panel sits slightly ahead of the camera eye at dwell so perspective scale keeps body copy >= 16px on screen
-  const readOffset = portrait ? 210 : 190;
-  const zPos = -(placement.travelFrac * L + readOffset);
-
-  let x = 0;
-  let y = 0;
-  let rot = "";
+  // Exact flush plane coordinates (2px proud solely to avoid WebGL depth z-fighting)
+  let transform = "";
   if (placement.wall === "left") {
-    x = portrait ? 0 : -roomHalfW * 0.34;
-    rot = `rotateY(${panelTiltDeg}deg)`;
+    transform = `translate3d(-50%, -50%, ${geom.zNiche.toFixed(1)}px) translate3d(${(-roomHalfW + 3).toFixed(1)}px, 0, 0) rotateY(90deg)`;
   } else if (placement.wall === "right") {
-    x = portrait ? 0 : roomHalfW * 0.34;
-    rot = `rotateY(${-panelTiltDeg}deg)`;
+    transform = `translate3d(-50%, -50%, ${geom.zNiche.toFixed(1)}px) translate3d(${(roomHalfW - 3).toFixed(1)}px, 0, 0) rotateY(-90deg)`;
   } else if (placement.wall === "ceiling") {
-    y = portrait ? -roomHalfH * 0.06 : -roomHalfH * 0.4;
-    rot = `rotateX(${-panelTiltDeg}deg)`;
+    transform = `translate3d(-50%, -50%, ${geom.zNiche.toFixed(1)}px) translate3d(0, ${(-roomHalfH + 3).toFixed(1)}px, 0) rotateX(-90deg)`;
   } else {
-    y = portrait ? roomHalfH * 0.06 : roomHalfH * 0.34;
-    rot = `rotateX(${panelTiltDeg}deg)`;
+    transform = `translate3d(-50%, -50%, ${geom.zNiche.toFixed(1)}px) translate3d(0, ${(roomHalfH - 3).toFixed(1)}px, 0) rotateX(90deg)`;
   }
+
+  // Compensate gently for dwell perspective scale so rendered body copy stays >= 16px on screen
+  const bodyPx = portrait
+    ? Math.max(12, Math.min(16, Math.round(16.5 / Math.max(0.8, geom.scaleAtDwell))))
+    : Math.max(15, Math.min(22, Math.round(17 / Math.max(0.75, geom.scaleAtDwell))));
+  const headingPx = portrait ? 20 : 32;
 
   return (
     <motion.article
       data-tunnel-pillar={placement.key}
-      className={`s2-tunnel-panel s2-tunnel-panel--${placement.accent} absolute left-1/2 top-1/2 max-h-[68svh] select-text ${
-        portrait ? "w-[min(82vw,440px)]" : "w-[min(54vw,540px)]"
-      }`}
+      className={`s2-niche s2-niche--${placement.accent} absolute left-1/2 top-1/2 select-text`}
       style={{
+        width: `${geom.widthPx}px`,
+        maxHeight: `${geom.heightPx}px`,
         opacity,
         pointerEvents: interactive ? "auto" : "none",
-        transform: `translate3d(-50%, -50%, ${zPos}px) translate3d(${x}px, ${y}px, 0) ${rot}`,
+        transform,
       }}
     >
-      <p className="font-mono text-[12px] font-bold uppercase tracking-[0.22em] text-white/75">
-        {formatPillarLabel(card, index)}
-      </p>
-      <h2 className="mt-2 font-display text-[clamp(1.3rem,2.6vw,2.05rem)] font-black uppercase leading-[1.06] tracking-tight text-white">
-        {card.title}
-      </h2>
-      {card.teaser && (
-        <p className="mt-2 font-sans text-[17px] font-semibold leading-snug text-white/85">
-          {card.teaser}
+      <div className="relative z-10">
+        <p className="s2-chiselled-eyebrow font-mono text-[12px] font-bold uppercase tracking-[0.22em]">
+          {formatPillarLabel(card, index)}
         </p>
-      )}
-      <p className="mt-3 font-sans text-[19px] leading-relaxed text-white/95 sm:text-[19px]">
-        {card.body}
-      </p>
+        <h2
+          className="s2-chiselled mt-2 font-display font-black uppercase leading-[1.04] tracking-tight"
+          style={{ fontSize: `${headingPx}px` }}
+        >
+          {card.title}
+        </h2>
+          {card.teaser && (
+          <p
+            className="s2-inlay-teaser mt-2 font-sans font-semibold leading-snug"
+            style={{ fontSize: `${Math.max(12, bodyPx - 1)}px` }}
+          >
+            {card.teaser}
+          </p>
+        )}
+        <p
+          className="s2-inlay-body mt-2.5 font-sans leading-relaxed"
+          style={{ fontSize: `${bodyPx}px` }}
+        >
+          {card.body}
+        </p>
 
-      {extraCards.length > 0 && (
-        <div className="mt-4 space-y-3 border-t border-white/15 pt-3">
-          {extraCards.map((extra, eIdx) => (
-            <div key={extra.id}>
-              <h3 className="font-mono text-[12px] font-bold uppercase tracking-[0.18em] text-white/80">
-                {formatPillarLabel(extra, 4 + eIdx)}
-              </h3>
-              <p className="mt-1 font-sans text-[16px] leading-relaxed text-white/90">
-                {extra.body}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
+        {extraCards.length > 0 && (
+          <div className="mt-4 space-y-3 border-t border-[#d9c2ac]/20 pt-3">
+            {extraCards.map((extra, eIdx) => (
+              <div key={extra.id}>
+                <h3 className="s2-chiselled-eyebrow font-mono text-[12px] font-bold uppercase tracking-[0.18em]">
+                  {formatPillarLabel(extra, 4 + eIdx)}
+                </h3>
+                <p
+                  className="s2-inlay-body mt-1 font-sans leading-relaxed"
+                  style={{ fontSize: `${Math.max(15, bodyPx - 1)}px` }}
+                >
+                  {extra.body}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </motion.article>
   );
 }
@@ -292,12 +488,16 @@ function TunnelFallback({
   profileName,
   profileStatus,
   timestampLabel,
+  stoneTexUrl,
+  mortarMaskUrl,
 }: {
   cards: readonly Scene2InfoCard[];
   signage: readonly Scene2ChatTurn[];
   profileName: string;
   profileStatus: string;
   timestampLabel: string;
+  stoneTexUrl: string;
+  mortarMaskUrl: string;
 }) {
   const themes = ["cyan", "magenta", "amber", "retro"] as const;
   return (
@@ -308,47 +508,61 @@ function TunnelFallback({
       data-scene2-mode="fallback"
       data-scroll3d-emerge="true"
       data-emerge-active="true"
-      className="relative z-20 w-full bg-[#050508]"
+      className="relative z-20 w-full bg-[#0d0a0a]"
+      style={
+        {
+          "--s2-stone-tex": stoneTexUrl ? `url("${stoneTexUrl}")` : "none",
+          "--s2-mortar-mask": mortarMaskUrl ? `url("${mortarMaskUrl}")` : "none",
+        } as CSSProperties
+      }
     >
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-5 pb-12 pt-24 sm:px-8">
-        <div className="space-y-2 text-center">
-          <p className="font-mono text-xs uppercase tracking-[0.22em] text-cyan">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-7 px-5 pb-12 pt-24 sm:px-8">
+        <div className="space-y-4 text-center">
+          <p className="s2-graffiti-marker s2-graffiti--cyan text-sm uppercase tracking-[0.22em]">
             {profileName} · {profileStatus} · {timestampLabel}
           </p>
-          {signage.slice(0, 3).map((turn) => (
-            <p key={turn.id} className="font-sans text-base text-white/80">
-              {turn.text}
-            </p>
-          ))}
+          {signage.slice(0, 4).map((turn, idx) => {
+            const lower = (turn.text ?? "").toLowerCase();
+            const isTea = lower.includes("tea") || lower.includes("spill");
+            const color = idx % 2 === 0 ? "pink" : "lime";
+            const hex = color === "pink" ? "#ff2a94" : "#c2ff2e";
+            return (
+              <p
+                key={turn.id}
+                className={`${isTea ? "s2-graffiti-paint text-2xl sm:text-4xl" : "s2-graffiti-marker text-lg sm:text-xl"} s2-graffiti--${color}`}
+                style={{ transform: `rotate(${idx % 2 === 0 ? -2.5 : 2.5}deg)` }}
+              >
+                {renderGraffitiText(turn.text ?? "", hex, isTea)}
+              </p>
+            );
+          })}
         </div>
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {cards.map((card, idx) => {
             const theme = themes[idx % themes.length]!;
             return (
-              <motion.article
+              <article
                 key={card.id}
-                initial={{ opacity: 0, y: 12 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.35 }}
-                className={`s2-fallback-card--${theme} rounded-2xl border p-6`}
+                className={`s2-niche s2-niche--${theme} relative p-6`}
               >
-                <p className="font-mono text-xs font-bold uppercase tracking-[0.2em] text-white/75">
-                  {formatPillarLabel(card, idx)}
-                </p>
-                <h2 className="mt-2 font-display text-xl font-black uppercase text-white">
-                  {card.title}
-                </h2>
-                {card.teaser && (
-                  <p className="mt-1.5 font-sans text-base font-semibold text-white/85">
-                    {card.teaser}
+                <div className="relative z-10">
+                  <p className="s2-chiselled-eyebrow font-mono text-xs font-bold uppercase tracking-[0.2em]">
+                    {formatPillarLabel(card, idx)}
                   </p>
-                )}
-                <p className="mt-2.5 font-sans text-base leading-relaxed text-white/92">
-                  {card.body}
-                </p>
-              </motion.article>
+                  <h2 className="s2-chiselled mt-2 font-display text-xl font-black uppercase">
+                    {card.title}
+                  </h2>
+                  {card.teaser && (
+                    <p className="s2-inlay-teaser mt-1.5 font-sans text-base font-semibold">
+                      {card.teaser}
+                    </p>
+                  )}
+                  <p className="s2-inlay-body mt-2.5 font-sans text-base leading-relaxed">
+                    {card.body}
+                  </p>
+                </div>
+              </article>
             );
           })}
         </div>
@@ -494,11 +708,42 @@ export function TunnelStage() {
     () =>
       turns
         .filter((t) => t.kind !== "cards" && typeof t.text === "string" && t.text.trim().length > 0)
-        .slice(0, SIGNAGE_FRACS.length),
+        .slice(0, GRAFFITI_WINDOWS.length),
     [turns],
   );
 
+  // Dynamically identify the two primary spray-painted tea lines (never hardcoding text!)
+  const graffitiPlan = useMemo(() => {
+    const list = signageTurns;
+    let primaryA = list.findIndex((t) => /\btea\b|☕/i.test(t.text ?? ""));
+    let primaryB = list.findIndex((t, i) => i !== primaryA && /spill/i.test(t.text ?? ""));
+    if (primaryA === -1 && list.length > 0) primaryA = list.length >= 2 ? list.length - 2 : 0;
+    if (primaryB === -1 && list.length > 1) {
+      primaryB = primaryA === list.length - 1 ? list.length - 2 : list.length - 1;
+    }
+    const others = list.filter((_, i) => i !== primaryA && i !== primaryB);
+    return {
+      leftPrimary: primaryA >= 0 ? list[primaryA] : undefined,
+      rightPrimary: primaryB >= 0 ? list[primaryB] : undefined,
+      others,
+    };
+  }, [signageTurns]);
+
+  // Pre-render rough stone slab texture & brick mortar speckle mask ONCE on client (never animated)
+  const [surfaceUrls, setSurfaceUrls] = useState({ stone: "", mortar: "" });
+  useEffect(() => {
+    try {
+      setSurfaceUrls({
+        stone: createStoneSlabDataUrl(),
+        mortar: createBrickMortarMaskDataUrl(),
+      });
+    } catch {
+      // ignore if canvas blocked in headless test
+    }
+  }, []);
+
   const metrics = useMemo(() => getTunnelMetrics(viewport.vw, viewport.vh), [viewport.vw, viewport.vh]);
+  const nicheGeoms = useMemo(() => getFlushNicheGeometries(metrics), [metrics]);
   const isFallback = clientReady && (reduce || !webglOk);
 
   const { p, travel, yaw, pitch } = useTunnelCamera(sectionRef, metrics.L);
@@ -513,7 +758,7 @@ export function TunnelStage() {
 
   // Studio backdrop behind the real TV fades in smoothly as corridor walls dim (0.78 -> 0.93)
   const studioBackdropOpacity = useTransform(p, [0.78, 0.93], [0, 1]);
-  const stampOpacity = useTransform(p, [0.02, 0.05, 0.1], [0, 0.9, 0]);
+  const stampOpacity = useTransform(p, [0.005, 0.03, 0.11], [0, 0.85, 0]);
   const tvAnchorOpacity = useTransform(p, [0, 0.04, 0.14], [0, 0.72, 1]);
   const tvHeadingOpacity = useTransform(p, [0.84, 0.94], [0, 1]);
   const tvHintOpacity = useTransform(p, [0.92, 0.97], [0, 1]);
@@ -632,11 +877,13 @@ export function TunnelStage() {
         profileName={profileName}
         profileStatus={profileStatus}
         timestampLabel={timestampLabel}
+        stoneTexUrl={surfaceUrls.stone}
+        mortarMaskUrl={surfaceUrls.mortar}
       />
     );
   }
 
-  // Primary 4 cards on the 4 tunnel walls (any extra admin cards nest inside pillar 04 so nothing disappears)
+  // Primary 4 cards carved flush into the 4 surfaces (extra admin cards nest inside 04 floor stone)
   const primaryCards = cards.slice(0, 4);
   const extraCards = cards.slice(4);
 
@@ -650,6 +897,12 @@ export function TunnelStage() {
       data-scroll3d-emerge="true"
       data-emerge-active="false"
       className="s2-tunnel-track relative z-10 w-full scroll-mt-0"
+      style={
+        {
+          "--s2-stone-tex": surfaceUrls.stone ? `url("${surfaceUrls.stone}")` : "none",
+          "--s2-mortar-mask": surfaceUrls.mortar ? `url("${surfaceUrls.mortar}")` : "none",
+        } as CSSProperties
+      }
     >
       {/* Screen-reader & DOM reading order fallback (always real HTML in exact sequence) */}
       <div className="sr-only">
@@ -692,51 +945,92 @@ export function TunnelStage() {
           className="s2-tunnel-world pointer-events-none absolute inset-0 z-10"
           style={{ transform: worldTransform }}
         >
-          {/* Entrance station stamp reusing admin profile & timestamp labels */}
+          {/* Entrance station stamp stenciled directly on the left entrance brick */}
           <motion.div
             aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-1/2 text-center"
+            className="s2-graffiti pointer-events-none absolute left-1/2 top-1/2"
             style={{
               opacity: stampOpacity,
-              transform: `translate3d(-50%, -50%, ${-(0.025 * metrics.L + 360)}px) translate3d(0, -240px, 0)`,
+              transform: `translate3d(-50%, -50%, ${-(0.025 * metrics.L)}px) translate3d(${(-metrics.roomHalfW + 8).toFixed(1)}px, -210px, 0) rotateY(90deg) rotateZ(-3deg)`,
             }}
           >
-            <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-cyan/85">
+            <p className="s2-graffiti-marker s2-graffiti--cyan text-[13px] uppercase tracking-[0.22em]">
               {profileName} · {profileStatus} · {timestampLabel}
             </p>
           </motion.div>
 
-          {/* Entrance signage reusing admin-editable scene2_chat_turns */}
-          {signageTurns.map((turn, idx) => (
-            <TunnelSignageLine
+          {/* Secondary admin turns rendered as smaller Permanent Marker brick tags (zero pills!) */}
+          {graffitiPlan.others.map((turn, idx) => (
+            <TunnelGraffitiTag
               key={turn.id}
               text={turn.text!}
               p={p}
-              frac={SIGNAGE_FRACS[idx] ?? 0.04 + idx * 0.03}
+              windowRange={GRAFFITI_WINDOWS[2 + (idx % 2)]!}
               L={metrics.L}
-              idx={idx}
+              side={idx % 2 === 0 ? "left" : "right"}
+              depthFrac={idx % 2 === 0 ? 0.032 : 0.048}
+              yOffset={idx % 2 === 0 ? -135 : -130}
+              tiltDeg={idx % 2 === 0 ? -3 : 3}
+              accent={idx % 2 === 0 ? "cyan" : "lime"}
+              isPrimary={false}
               portrait={metrics.portrait}
               roomHalfW={metrics.roomHalfW}
             />
           ))}
 
-          {/* Four pillar wall panels (01 left, 02 ceiling, 03 right, 04 floor) */}
+          {/* Primary spray-painted tea lines flat on opposite entrance brick walls */}
+          {graffitiPlan.leftPrimary && (
+            <TunnelGraffitiTag
+              key={graffitiPlan.leftPrimary.id}
+              text={graffitiPlan.leftPrimary.text!}
+              p={p}
+              windowRange={GRAFFITI_WINDOWS[0]}
+              L={metrics.L}
+              side="left"
+              depthFrac={metrics.portrait ? 0.044 : 0.056}
+              yOffset={metrics.portrait ? 20 : 18}
+              tiltDeg={-4}
+              accent="pink"
+              isPrimary
+              portrait={metrics.portrait}
+              roomHalfW={metrics.roomHalfW}
+            />
+          )}
+          {graffitiPlan.rightPrimary && (
+            <TunnelGraffitiTag
+              key={graffitiPlan.rightPrimary.id}
+              text={graffitiPlan.rightPrimary.text!}
+              p={p}
+              windowRange={GRAFFITI_WINDOWS[1]}
+              L={metrics.L}
+              side="right"
+              depthFrac={metrics.portrait ? 0.072 : 0.095}
+              yOffset={metrics.portrait ? 110 : 75}
+              tiltDeg={4}
+              accent="lime"
+              isPrimary
+              portrait={metrics.portrait}
+              roomHalfW={metrics.roomHalfW}
+            />
+          )}
+
+          {/* Four pillar stone niches carved flush into left wall, ceiling, right wall & floor */}
           {primaryCards.map((card, idx) => {
             const placement = PILLAR_PLACEMENTS[idx];
-            if (!placement) return null;
+            const geom = nicheGeoms[idx];
+            if (!placement || !geom) return null;
             return (
-              <TunnelPillarPanel
+              <TunnelStoneNiche
                 key={card.id}
                 card={card}
                 extraCards={idx === 3 ? extraCards : []}
                 placement={placement}
+                geom={geom}
                 index={idx}
                 p={p}
-                L={metrics.L}
                 portrait={metrics.portrait}
                 roomHalfW={metrics.roomHalfW}
                 roomHalfH={metrics.roomHalfH}
-                panelTiltDeg={metrics.panelTiltDeg}
               />
             );
           })}

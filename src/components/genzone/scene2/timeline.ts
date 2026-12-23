@@ -8,12 +8,12 @@
 
 export const KEYS = [0, 0.12, 0.22, 0.34, 0.46, 0.57, 0.65, 0.7, 0.78, 0.92, 1] as const;
 
-// Fraction of total tunnel length L travelled along -Z (monotonically increasing; "slows" still creeps forward)
-export const TRAVEL = [0, 0.14, 0.17, 0.36, 0.39, 0.57, 0.59, 0.69, 0.71, 1, 1] as const;
+// Fraction of total tunnel length L travelled along -Z (keeps graffiti near entrance & all 4 niches cleanly spaced)
+export const TRAVEL = [0, 0.24, 0.26, 0.42, 0.44, 0.59, 0.61, 0.72, 0.74, 1, 1] as const;
 
-// Camera look angles in CSS degrees (applied around the eye at translateZ(P))
-export const YAW = [0, -12, -12, 0, 0, 12, 12, 0, 0, 0, 0] as const;
-export const PITCH = [0, 0, 0, 10, 10, 0, 0, -10, -10, 0, 0] as const;
+// Camera look angles in CSS degrees (turns straight toward each carved surface niche, then recenters onto TV)
+export const YAW = [0, -44, -44, 0, 0, 44, 44, 0, 0, 0, 0] as const;
+export const PITCH = [0, 0, 0, 36, 36, 0, 0, -36, -36, 0, 0] as const;
 
 export const STATION = {
   about: 0.17,
@@ -59,11 +59,74 @@ export function getTunnelMetrics(vw: number, vh: number) {
     L,
     roomHalfW,
     roomHalfH,
-    panelTiltDeg: portrait ? 14 : 55,
-    // Scale camera yaw/pitch gently on portrait screens so left/right panels never clip off 360px viewports
-    yawScale: portrait ? 0.14 : 1,
-    pitchScale: portrait ? 0.25 : 1,
+    panelTiltDeg: 90,
+    // Turn camera firmly toward each carved wall/ceiling/floor niche on both desktop and portrait
+    yawScale: portrait ? 34 / 44 : 1,
+    pitchScale: portrait ? 34 / 36 : 1,
   };
+}
+
+export type TunnelMetrics = ReturnType<typeof getTunnelMetrics>;
+
+export interface FlushNicheGeometry {
+  key: PillarPlacement["key"];
+  wall: PillarPlacement["wall"];
+  zNiche: number;
+  depthFrac: number;
+  widthPx: number;
+  heightPx: number;
+  scaleAtDwell: number;
+}
+
+/**
+ * Computes exact flush wall/ceiling/floor coordinates for every pillar niche
+ * by intersecting the dwell-midpoint camera ray with its architectural surface.
+ * Shared by BOTH CSS-3D niches (TunnelStage.tsx) and WebGL recess/beam cutouts (tunnelScene.ts).
+ */
+export function getFlushNicheGeometries(metrics: TunnelMetrics): FlushNicheGeometry[] {
+  const { portrait, P, L, roomHalfW, roomHalfH, yawScale, pitchScale } = metrics;
+  return PILLAR_PLACEMENTS.map((pl) => {
+    const dwellMid = (pl.dwellStart + pl.dwellEnd) * 0.5;
+    const travelPx = interpolateKeyframes(dwellMid, KEYS, TRAVEL) * L;
+    const eyeZ = P - travelPx;
+
+    const isLR = pl.wall === "left" || pl.wall === "right";
+    const angleDeg = isLR
+      ? Math.abs(interpolateKeyframes(dwellMid, KEYS, YAW) * yawScale)
+      : Math.abs(interpolateKeyframes(dwellMid, KEYS, PITCH) * pitchScale);
+    const turnRad = (Math.max(12, angleDeg) * Math.PI) / 180;
+    const wallDist = isLR ? roomHalfW : roomHalfH;
+    const dz = wallDist / Math.tan(turnRad);
+    const zNiche = eyeZ - dz;
+    const depthFrac = Math.max(0.05, Math.min(0.92, -zNiche / L));
+    const eyeDist = Math.hypot(wallDist, dz);
+    const scaleAtDwell = P / Math.max(120, eyeDist);
+
+    const widthPx = isLR
+      ? portrait
+        ? 300
+        : 760
+      : portrait
+        ? 262
+        : 580;
+    const heightPx = isLR
+      ? portrait
+        ? 390
+        : 430
+      : portrait
+        ? 520
+        : 400;
+
+    return {
+      key: pl.key,
+      wall: pl.wall,
+      zNiche,
+      depthFrac,
+      widthPx,
+      heightPx,
+      scaleAtDwell,
+    };
+  });
 }
 
 export function interpolateKeyframes(
@@ -103,8 +166,8 @@ export const PILLAR_PLACEMENTS: readonly PillarPlacement[] = [
   {
     key: "about",
     wall: "left",
-    travelFrac: 0.155,
-    approachStart: 0.05,
+    travelFrac: 0.25,
+    approachStart: 0.08,
     dwellStart: 0.12,
     dwellEnd: 0.22,
     exitEnd: 0.31,
@@ -113,8 +176,8 @@ export const PILLAR_PLACEMENTS: readonly PillarPlacement[] = [
   {
     key: "mission",
     wall: "ceiling",
-    travelFrac: 0.375,
-    approachStart: 0.24,
+    travelFrac: 0.43,
+    approachStart: 0.26,
     dwellStart: 0.34,
     dwellEnd: 0.46,
     exitEnd: 0.54,
@@ -123,8 +186,8 @@ export const PILLAR_PLACEMENTS: readonly PillarPlacement[] = [
   {
     key: "vision",
     wall: "right",
-    travelFrac: 0.58,
-    approachStart: 0.47,
+    travelFrac: 0.6,
+    approachStart: 0.48,
     dwellStart: 0.57,
     dwellEnd: 0.65,
     exitEnd: 0.71,
@@ -133,14 +196,22 @@ export const PILLAR_PLACEMENTS: readonly PillarPlacement[] = [
   {
     key: "experience",
     wall: "floor",
-    travelFrac: 0.7,
-    approachStart: 0.61,
+    travelFrac: 0.73,
+    approachStart: 0.63,
     dwellStart: 0.7,
     dwellEnd: 0.78,
-    exitEnd: 0.85,
+    exitEnd: 0.84,
     accent: "retro",
   },
 ];
+
+// Spray-painted tea graffiti scroll reveal windows (left/right entrance brick walls)
+export const GRAFFITI_WINDOWS = [
+  { start: 0.005, end: 0.075 },
+  { start: 0.03, end: 0.105 },
+  { start: 0.002, end: 0.055 },
+  { start: 0.018, end: 0.085 },
+] as const;
 
 // Entrance signage stations (reusing admin-editable scene2_chat_turns lines!)
 export const SIGNAGE_FRACS = [0.032, 0.068, 0.105, 0.132] as const;

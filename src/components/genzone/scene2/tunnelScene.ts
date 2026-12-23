@@ -473,6 +473,7 @@ function buildCorridorGeometry(gl: OGLRenderingContext) {
 
 function buildCeilingBeamsGeometry(gl: OGLRenderingContext, count: number) {
   // Simple sturdy 3D girder beam box face across the ceiling (bottom + front + back)
+  // Leave a clean architectural gap around the carved `02 Mission` ceiling slab (d = 0.26..0.46)
   const pos = new Float32Array([
     // front face facing camera (+Z)
     -1, -1, 1, 1, -1, 1, -1, 1, 1, 1, 1, 1,
@@ -480,10 +481,13 @@ function buildCeilingBeamsGeometry(gl: OGLRenderingContext, count: number) {
     -1, -1, -1, 1, -1, -1, -1, -1, 1, 1, -1, 1,
   ]);
   const idx = new Uint16Array([0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7]);
-  const instZ = new Float32Array(count);
+  const kept: number[] = [];
   for (let i = 0; i < count; i += 1) {
-    instZ[i] = (i + 0.6) / (count + 0.5);
+    const z = (i + 0.6) / (count + 0.5);
+    if (z >= 0.26 && z <= 0.47) continue;
+    kept.push(z);
   }
+  const instZ = new Float32Array(kept);
   return new Geometry(gl, {
     position: { size: 3, data: pos },
     aInstZ: { instanced: 1, size: 1, data: instZ },
@@ -657,12 +661,12 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
   geometries.push(quadGeo);
 
   const props: PropPlacement[] = [
-    // Foreground vintage Persian rug flat on floor
+    // Foreground vintage Persian rug flat on floor (well ahead of 04 Experience floor stone at d ~0.65)
     {
       tex: rugTex,
       wallMode: 2,
-      depthFrac: 0.145,
-      centerX: -0.1,
+      depthFrac: 0.14,
+      centerX: -0.06,
       centerY: 0,
       sizeW: 1.48,
       sizeH: 1.15,
@@ -672,50 +676,44 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
       order: 2,
     },
 
-    // --- LEFT WALL: Hero cultural showcase (front -> back) ---
-    { tex: ivyTex, wallMode: 0, depthFrac: 0.06, centerY: 0.56, sizeW: 0.58, sizeH: 0.88, insetPx: 26, brightness: 0.82 },
-    { tex: vinylTex, wallMode: 0, depthFrac: 0.065, centerY: -0.34, sizeW: 0.66, sizeH: 0.66, insetPx: 14, brightness: 0.92 },
-    { tex: vinylTex, wallMode: 0, depthFrac: 0.09, centerY: 0.16, sizeW: 0.42, sizeH: 0.42, insetPx: 14, brightness: 0.88 },
-    { tex: dreamBigTex, wallMode: 0, depthFrac: 0.125, centerY: -0.28, sizeW: 0.62, sizeH: 0.74, insetPx: 10, brightness: 0.86 },
-    { tex: smileyTex, wallMode: 0, depthFrac: 0.14, centerY: 0.12, sizeW: 0.42, sizeH: 0.42, insetPx: 12, brightness: 0.9 },
-    { tex: genzoneNeonTex, wallMode: 0, depthFrac: 0.165, centerY: 0.48, sizeW: 1.24, sizeH: 0.5, insetPx: 22, emissive: 1, brightness: 1.24, order: 4 },
-    { tex: goodVibesTex, wallMode: 0, depthFrac: 0.19, centerY: 0.08, sizeW: 0.46, sizeH: 0.58, insetPx: 10, brightness: 0.86 },
-    { tex: cassetteTex, wallMode: 0, depthFrac: 0.21, centerY: -0.28, sizeW: 0.54, sizeH: 0.38, insetPx: 12, brightness: 0.88 },
-    { tex: starNeonTex, wallMode: 0, depthFrac: 0.228, centerY: 0.38, sizeW: 0.42, sizeH: 0.42, insetPx: 22, emissive: 1, brightness: 1.22, order: 4 },
-    { tex: davidTex, wallMode: 0, depthFrac: 0.255, centerY: 0.02, sizeW: 0.56, sizeH: 0.74, insetPx: 11, brightness: 0.9 },
-    { tex: benchTex, wallMode: 0, depthFrac: 0.265, centerY: -0.58, sizeW: 1.48, sizeH: 0.62, insetPx: 30, brightness: 1.0, order: 4 },
-    { tex: retroNeonTex, wallMode: 0, depthFrac: 0.312, centerY: 0.22, sizeW: 0.42, sizeH: 0.54, insetPx: 22, emissive: 1, brightness: 1.24, order: 4 },
+    // --- LEFT WALL: Keep d=0.02..0.11 open for spray-painted tea graffiti & d=0.12..0.30 open for 01 About niche ---
+    { tex: ivyTex, wallMode: 0, depthFrac: 0.055, centerY: 0.72, sizeW: 0.46, sizeH: 0.58, insetPx: 26, brightness: 0.82 },
+    { tex: vinylTex, wallMode: 0, depthFrac: 0.035, centerY: -0.58, sizeW: 0.48, sizeH: 0.48, insetPx: 14, brightness: 0.9 },
+    // Prominent GENZONE neon + yellow star perched cleanly ABOVE the 01 About niche lintel
+    { tex: genzoneNeonTex, wallMode: 0, depthFrac: 0.195, centerY: 0.76, sizeW: 1.12, sizeH: 0.42, insetPx: 22, emissive: 1, brightness: 1.24, order: 4 },
+    { tex: starNeonTex, wallMode: 0, depthFrac: 0.285, centerY: 0.74, sizeW: 0.34, sizeH: 0.34, insetPx: 22, emissive: 1, brightness: 1.22, order: 4 },
+    // Flanking posters & props positioned clearly AFTER 01 About niche (d >= 0.34)
+    { tex: dreamBigTex, wallMode: 0, depthFrac: 0.345, centerY: -0.18, sizeW: 0.58, sizeH: 0.7, insetPx: 10, brightness: 0.86 },
+    { tex: smileyTex, wallMode: 0, depthFrac: 0.355, centerY: 0.38, sizeW: 0.38, sizeH: 0.38, insetPx: 12, brightness: 0.9 },
+    { tex: retroNeonTex, wallMode: 0, depthFrac: 0.395, centerY: 0.24, sizeW: 0.42, sizeH: 0.54, insetPx: 22, emissive: 1, brightness: 1.24, order: 4 },
+    { tex: goodVibesTex, wallMode: 0, depthFrac: 0.44, centerY: 0.08, sizeW: 0.46, sizeH: 0.58, insetPx: 10, brightness: 0.86 },
+    { tex: cassetteTex, wallMode: 0, depthFrac: 0.44, centerY: -0.34, sizeW: 0.5, sizeH: 0.34, insetPx: 12, brightness: 0.88 },
+    { tex: davidTex, wallMode: 0, depthFrac: 0.495, centerY: 0.04, sizeW: 0.56, sizeH: 0.74, insetPx: 11, brightness: 0.9 },
+    { tex: benchTex, wallMode: 0, depthFrac: 0.515, centerY: -0.62, sizeW: 1.48, sizeH: 0.58, insetPx: 30, brightness: 1.0, order: 4 },
+    { tex: ivyTex, wallMode: 0, depthFrac: 0.56, centerY: 0.62, sizeW: 0.5, sizeH: 0.76, insetPx: 24, brightness: 0.72 },
+    { tex: vinylTex, wallMode: 0, depthFrac: 0.61, centerY: 0.16, sizeW: 0.44, sizeH: 0.44, insetPx: 14, brightness: 0.85 },
+    { tex: flyersTex, wallMode: 0, depthFrac: 0.71, centerY: -0.06, sizeW: 0.76, sizeH: 0.96, insetPx: 10, brightness: 0.74 },
 
-    // Left wall deeper layer (keeps corridor rich around stations 02/03/04!)
-    { tex: flyersTex, wallMode: 0, depthFrac: 0.39, centerY: -0.02, sizeW: 0.74, sizeH: 0.96, insetPx: 10, brightness: 0.78 },
-    { tex: ivyTex, wallMode: 0, depthFrac: 0.45, centerY: 0.58, sizeW: 0.54, sizeH: 0.82, insetPx: 24, brightness: 0.72 },
-    { tex: genzoneNeonTex, wallMode: 0, depthFrac: 0.495, centerY: 0.44, sizeW: 1.1, sizeH: 0.44, insetPx: 22, emissive: 1, brightness: 1.15, order: 4 },
-    { tex: dreamBigTex, wallMode: 0, depthFrac: 0.54, centerY: -0.22, sizeW: 0.56, sizeH: 0.68, insetPx: 10, brightness: 0.8 },
-    { tex: vinylTex, wallMode: 0, depthFrac: 0.59, centerY: 0.16, sizeW: 0.44, sizeH: 0.44, insetPx: 14, brightness: 0.85 },
-    { tex: retroNeonTex, wallMode: 0, depthFrac: 0.64, centerY: 0.2, sizeW: 0.4, sizeH: 0.52, insetPx: 22, emissive: 1, brightness: 1.16, order: 4 },
-    { tex: flyersTex, wallMode: 0, depthFrac: 0.71, centerY: -0.1, sizeW: 0.78, sizeH: 0.98, insetPx: 10, brightness: 0.74 },
+    // --- RIGHT WALL: Keep d=0.03..0.12 open for opposite graffiti & d=0.44..0.64 open for 03 Vision niche ---
+    { tex: cyanStripTex, wallMode: 1, depthFrac: 0.24, centerY: 0.72, sizeW: 1.18, sizeH: 0.2, insetPx: 20, emissive: 1, brightness: 1.18, order: 4 },
+    { tex: checkerTex, wallMode: 1, depthFrac: 0.22, centerY: -0.48, sizeW: 0.48, sizeH: 0.6, insetPx: 10, brightness: 0.86 },
+    { tex: playMoreTex, wallMode: 1, depthFrac: 0.275, centerY: -0.1, sizeW: 0.52, sizeH: 0.72, insetPx: 12, brightness: 0.88 },
+    { tex: globeTex, wallMode: 1, depthFrac: 0.31, centerY: 0.3, sizeW: 0.46, sizeH: 0.56, insetPx: 10, brightness: 0.82 },
+    { tex: justBeYouTex, wallMode: 1, depthFrac: 0.355, centerY: 0.22, sizeW: 0.54, sizeH: 0.74, insetPx: 12, brightness: 0.92 },
+    { tex: boltNeonTex, wallMode: 1, depthFrac: 0.395, centerY: 0.04, sizeW: 0.4, sizeH: 0.56, insetPx: 22, emissive: 1, brightness: 1.24, order: 4 },
+    // Cyan tube strip perched cleanly ABOVE 03 Vision niche
+    { tex: cyanStripTex, wallMode: 1, depthFrac: 0.54, centerY: 0.76, sizeW: 1.22, sizeH: 0.2, insetPx: 20, emissive: 1, brightness: 1.2, order: 4 },
+    { tex: boltNeonTex, wallMode: 1, depthFrac: 0.675, centerY: 0.06, sizeW: 0.4, sizeH: 0.56, insetPx: 22, emissive: 1, brightness: 1.18, order: 4 },
+    { tex: playMoreTex, wallMode: 1, depthFrac: 0.725, centerY: -0.16, sizeW: 0.52, sizeH: 0.72, insetPx: 12, brightness: 0.82 },
+    { tex: checkerTex, wallMode: 1, depthFrac: 0.76, centerY: -0.46, sizeW: 0.5, sizeH: 0.6, insetPx: 10, brightness: 0.78 },
+    { tex: cyanStripTex, wallMode: 1, depthFrac: 0.74, centerY: 0.72, sizeW: 1.12, sizeH: 0.2, insetPx: 20, emissive: 1, brightness: 1.15, order: 4 },
+    { tex: flyersTex, wallMode: 1, depthFrac: 0.82, centerY: -0.04, sizeW: 0.72, sizeH: 0.92, insetPx: 10, brightness: 0.74 },
 
-    // --- RIGHT WALL: Posters, lightning bolt, checkered graphics & cyan strip ---
-    { tex: cyanStripTex, wallMode: 1, depthFrac: 0.16, centerY: 0.52, sizeW: 1.18, sizeH: 0.22, insetPx: 20, emissive: 1, brightness: 1.18, order: 4 },
-    { tex: checkerTex, wallMode: 1, depthFrac: 0.11, centerY: -0.46, sizeW: 0.5, sizeH: 0.62, insetPx: 10, brightness: 0.86 },
-    { tex: playMoreTex, wallMode: 1, depthFrac: 0.145, centerY: -0.14, sizeW: 0.52, sizeH: 0.72, insetPx: 12, brightness: 0.88 },
-    { tex: globeTex, wallMode: 1, depthFrac: 0.165, centerY: 0.26, sizeW: 0.48, sizeH: 0.58, insetPx: 10, brightness: 0.82 },
-    { tex: justBeYouTex, wallMode: 1, depthFrac: 0.195, centerY: 0.28, sizeW: 0.56, sizeH: 0.76, insetPx: 12, brightness: 0.92 },
-    { tex: boltNeonTex, wallMode: 1, depthFrac: 0.225, centerY: 0.04, sizeW: 0.4, sizeH: 0.58, insetPx: 22, emissive: 1, brightness: 1.24, order: 4 },
-    { tex: flyersTex, wallMode: 1, depthFrac: 0.27, centerY: -0.22, sizeW: 0.68, sizeH: 0.88, insetPx: 10, brightness: 0.8 },
-    { tex: cyanStripTex, wallMode: 1, depthFrac: 0.34, centerY: 0.52, sizeW: 1.18, sizeH: 0.22, insetPx: 20, emissive: 1, brightness: 1.18, order: 4 },
-    { tex: justBeYouTex, wallMode: 1, depthFrac: 0.46, centerY: 0.24, sizeW: 0.54, sizeH: 0.74, insetPx: 12, brightness: 0.82 },
-    { tex: boltNeonTex, wallMode: 1, depthFrac: 0.535, centerY: 0.06, sizeW: 0.4, sizeH: 0.58, insetPx: 22, emissive: 1, brightness: 1.18, order: 4 },
-    { tex: playMoreTex, wallMode: 1, depthFrac: 0.6, centerY: -0.18, sizeW: 0.52, sizeH: 0.72, insetPx: 12, brightness: 0.82 },
-    { tex: checkerTex, wallMode: 1, depthFrac: 0.65, centerY: -0.45, sizeW: 0.52, sizeH: 0.62, insetPx: 10, brightness: 0.78 },
-    { tex: cyanStripTex, wallMode: 1, depthFrac: 0.66, centerY: 0.52, sizeW: 1.18, sizeH: 0.22, insetPx: 20, emissive: 1, brightness: 1.15, order: 4 },
-    { tex: flyersTex, wallMode: 1, depthFrac: 0.74, centerY: -0.04, sizeW: 0.72, sizeH: 0.92, insetPx: 10, brightness: 0.74 },
-
-    // --- CEILING: Hanging industrial amber pendant lamps receding down the hallway ---
-    { tex: pendantTex, wallMode: 3, depthFrac: 0.16, centerX: 0.22, centerY: 0.58, sizeW: 0.54, sizeH: 0.76, insetPx: 0, emissive: 1, brightness: 1.12, order: 4 },
-    { tex: pendantTex, wallMode: 3, depthFrac: 0.36, centerX: 0.14, centerY: 0.58, sizeW: 0.52, sizeH: 0.74, insetPx: 0, emissive: 1, brightness: 1.08, order: 4 },
-    { tex: pendantTex, wallMode: 3, depthFrac: 0.56, centerX: 0.12, centerY: 0.58, sizeW: 0.5, sizeH: 0.72, insetPx: 0, emissive: 1, brightness: 1.04, order: 4 },
-    { tex: pendantTex, wallMode: 3, depthFrac: 0.76, centerX: 0.08, centerY: 0.58, sizeW: 0.48, sizeH: 0.7, insetPx: 0, emissive: 1, brightness: 0.96, order: 4 },
+    // --- CEILING: Hanging industrial amber pendant lamps (none crossing 02 Mission ceiling slab at d=0.26..0.46!) ---
+    { tex: pendantTex, wallMode: 3, depthFrac: 0.14, centerX: 0.22, centerY: 0.58, sizeW: 0.54, sizeH: 0.76, insetPx: 0, emissive: 1, brightness: 1.12, order: 4 },
+    { tex: pendantTex, wallMode: 3, depthFrac: 0.495, centerX: 0.12, centerY: 0.58, sizeW: 0.52, sizeH: 0.74, insetPx: 0, emissive: 1, brightness: 1.1, order: 4 },
+    { tex: pendantTex, wallMode: 3, depthFrac: 0.635, centerX: -0.12, centerY: 0.58, sizeW: 0.5, sizeH: 0.72, insetPx: 0, emissive: 1, brightness: 1.04, order: 4 },
+    { tex: pendantTex, wallMode: 3, depthFrac: 0.8, centerX: 0.1, centerY: 0.58, sizeW: 0.48, sizeH: 0.7, insetPx: 0, emissive: 1, brightness: 0.96, order: 4 },
 
     // --- FAR END: Tall indoor potted plant next to the TV & dark metal AV cart beneath TV ---
     { tex: tallPlantTex, wallMode: 3, depthFrac: 0.985, centerX: -0.44, centerY: -0.34, sizeW: 0.68, sizeH: 1.24, insetPx: 20, brightness: 0.85, keepLate: 1, order: 4 },
