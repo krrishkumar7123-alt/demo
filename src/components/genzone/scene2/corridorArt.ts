@@ -1110,11 +1110,11 @@ export function createStoneSlabDataUrl(): string {
     return seed / 4294967296;
   };
 
-  // Warm weathered limestone / cast concrete tablet lit softly from above so dark carved letters pop with real depth
-  const base = ctx.createRadialGradient(w * 0.5, h * 0.28, 24, w * 0.5, h * 0.54, w * 0.72);
-  base.addColorStop(0, "#9c8777");
-  base.addColorStop(0.55, "#7e6b5d");
-  base.addColorStop(1, "#4e4037");
+  // Rich dark weathered slate-concrete stone tablet lit softly from above so engraved warm ivory/tinted inlays stay ultra-readable
+  const base = ctx.createRadialGradient(w * 0.5, h * 0.28, 24, w * 0.5, h * 0.54, w * 0.74);
+  base.addColorStop(0, "#4b3d35");
+  base.addColorStop(0.55, "#342a24");
+  base.addColorStop(1, "#1e1714");
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, w, h);
 

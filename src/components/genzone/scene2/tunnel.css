@@ -47,7 +47,7 @@
   scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
 
-/* Carved recessed stone wall/ceiling/floor niches (flush with architecture — zero floating glass) */
+/* Carved recessed dark slate-stone niches (flush with architecture — zero floating glass) */
 .s2-niche {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -55,8 +55,8 @@
   padding: clamp(16px, 2.5vw, 36px);
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(28, 19, 15, 0.35) transparent;
-  background-color: #7c695b;
+  scrollbar-color: rgba(255, 224, 190, 0.28) transparent;
+  background-color: #2f2621;
   background-image: var(--s2-stone-tex, none);
   background-position: center;
   background-size: cover;
@@ -69,11 +69,11 @@
   );
   /* Deep stepped recessed stone cavity: dark overhang top/sides, warm amber lit bottom sill */
   box-shadow:
-    inset 0 28px 42px rgba(0, 0, 0, 0.86),
-    inset 18px 0 30px rgba(0, 0, 0, 0.62),
-    inset -18px 0 28px rgba(0, 0, 0, 0.58),
-    inset 0 -5px 0 rgba(255, 218, 176, 0.54),
-    inset 0 -16px 24px rgba(0, 0, 0, 0.34);
+    inset 0 28px 42px rgba(0, 0, 0, 0.92),
+    inset 18px 0 30px rgba(0, 0, 0, 0.7),
+    inset -18px 0 28px rgba(0, 0, 0, 0.65),
+    inset 0 -4px 0 rgba(255, 206, 152, 0.36),
+    inset 0 -18px 26px rgba(0, 0, 0, 0.44);
 }
 
 /* Thick carved stone border recess sitting inside the masonry cut */
@@ -125,7 +125,7 @@
     radial-gradient(ellipse at 50% 105%, rgba(190, 224, 255, 0.14) 0%, transparent 52%);
 }
 
-/* Static stone grain overlay sitting ON TOP of carved letters so grain runs through every cut */
+/* Static stone grain overlay sitting ON TOP of engraved letters so texture runs through every stroke */
 .s2-niche-grain {
   pointer-events: none;
   position: absolute;
@@ -134,46 +134,67 @@
   background-image: var(--s2-stone-tex, none);
   background-position: center;
   background-size: cover;
-  opacity: 0.28;
+  opacity: 0.18;
   mix-blend-mode: overlay;
 }
 
 /* Chiselled incised stone rule under headings */
 .s2-carved-rule {
   height: 2px;
-  background: rgba(18, 11, 8, 0.72);
-  box-shadow: 0 1px 0 rgba(255, 232, 206, 0.48);
+  background: rgba(0, 0, 0, 0.78);
+  box-shadow: 0 1px 0 rgba(255, 224, 188, 0.32);
 }
 
-/* True incised stone engraving: dark carved groove + upper inner shadow + bright warm lower chisel rim */
+/* Warm engraved ivory-gold/neon-tinted inlay inside carved dark granite grooves */
 .s2-chiselled-eyebrow {
-  color: rgba(32, 21, 15, 0.9);
+  color: #f0c99e;
   text-shadow:
-    0 -1px 0 rgba(0, 0, 0, 0.72),
-    0 1px 0 rgba(255, 234, 210, 0.56);
+    0 -1px 1px rgba(0, 0, 0, 0.96),
+    0 1px 0 rgba(255, 228, 192, 0.25);
 }
 .s2-chiselled {
-  color: rgba(24, 15, 11, 0.92);
+  color: #ffe8cc;
   text-shadow:
-    0 -2px 1px rgba(0, 0, 0, 0.86),
-    -1px -1px 1px rgba(0, 0, 0, 0.52),
-    0 1.5px 0 rgba(255, 236, 212, 0.72),
-    0 2.5px 2px rgba(255, 216, 174, 0.34);
+    0 -2px 2px rgba(0, 0, 0, 0.98),
+    -1px -1px 1px rgba(0, 0, 0, 0.8),
+    0 1px 0 rgba(255, 240, 220, 0.38),
+    0 0 18px rgba(255, 196, 132, 0.22);
+}
+.s2-niche--cyan .s2-chiselled {
+  color: #ffd9ec;
+  text-shadow:
+    0 -2px 2px rgba(0, 0, 0, 0.98),
+    0 1px 0 rgba(255, 220, 238, 0.36),
+    0 0 18px rgba(255, 58, 146, 0.28);
+}
+.s2-niche--amber .s2-chiselled {
+  color: #cff6ff;
+  text-shadow:
+    0 -2px 2px rgba(0, 0, 0, 0.98),
+    0 1px 0 rgba(215, 248, 255, 0.36),
+    0 0 18px rgba(0, 217, 255, 0.28);
+}
+.s2-niche--retro .s2-chiselled {
+  color: #ffddcc;
+  text-shadow:
+    0 -2px 2px rgba(0, 0, 0, 0.98),
+    0 1px 0 rgba(255, 228, 210, 0.36),
+    0 0 18px rgba(255, 165, 92, 0.26);
 }
 
-/* Shallow-groove engraved teaser & body copy (high contrast dark umber on weathered limestone) */
+/* Crisp carved body inlay (warm alabaster cream — high readability while anchored in stone) */
 .s2-inlay-teaser {
-  color: rgba(26, 17, 12, 0.92);
+  color: #f6e2cb;
   text-shadow:
-    0 -1px 0 rgba(0, 0, 0, 0.65),
-    0 1px 0 rgba(255, 234, 208, 0.58);
+    0 -1px 1px rgba(0, 0, 0, 0.95),
+    0 1px 0 rgba(255, 228, 198, 0.22);
 }
 .s2-inlay-body {
-  color: rgba(22, 14, 10, 0.94);
-  font-weight: 600;
+  color: #f5ebe0;
+  font-weight: 500;
   text-shadow:
-    0 -0.8px 0 rgba(0, 0, 0, 0.58),
-    0 1px 0 rgba(255, 234, 208, 0.52);
+    0 -1px 1px rgba(0, 0, 0, 0.95),
+    0 1px 0 rgba(255, 232, 206, 0.18);
 }
 
 /* Spray-painted brick graffiti (no bubble, box, border or pill!) */

@@ -185,7 +185,7 @@ function TunnelGraffitiTag({
         : "rgba(27,232,255,0.5)";
 
   const zPos = -depthFrac * L;
-  const xPos = side === "left" ? -roomHalfW + 8 : roomHalfW - 8;
+  const xPos = side === "left" ? -roomHalfW + 1.5 : roomHalfW - 1.5;
   const rotY = side === "left" ? 90 : -90;
   const widthPx = portrait ? (isPrimary ? 270 : 240) : isPrimary ? 440 : 370;
 
@@ -332,16 +332,16 @@ function TunnelStoneNiche({
     setInteractive((prev) => (prev === inside ? prev : inside));
   });
 
-  // Exact flush plane coordinates (2px proud solely to avoid WebGL depth z-fighting)
+  // Exact flush plane coordinates (1px proud solely to avoid WebGL depth z-fighting)
   let transform = "";
   if (placement.wall === "left") {
-    transform = `translate3d(-50%, -50%, ${geom.zNiche.toFixed(1)}px) translate3d(${(-roomHalfW + 3).toFixed(1)}px, 0, 0) rotateY(90deg)`;
+    transform = `translate3d(-50%, -50%, ${geom.zNiche.toFixed(1)}px) translate3d(${(-roomHalfW + 1).toFixed(1)}px, 0, 0) rotateY(90deg)`;
   } else if (placement.wall === "right") {
-    transform = `translate3d(-50%, -50%, ${geom.zNiche.toFixed(1)}px) translate3d(${(roomHalfW - 3).toFixed(1)}px, 0, 0) rotateY(-90deg)`;
+    transform = `translate3d(-50%, -50%, ${geom.zNiche.toFixed(1)}px) translate3d(${(roomHalfW - 1).toFixed(1)}px, 0, 0) rotateY(-90deg)`;
   } else if (placement.wall === "ceiling") {
-    transform = `translate3d(-50%, -50%, ${geom.zNiche.toFixed(1)}px) translate3d(0, ${(-roomHalfH + 3).toFixed(1)}px, 0) rotateX(-90deg)`;
+    transform = `translate3d(-50%, -50%, ${geom.zNiche.toFixed(1)}px) translate3d(0, ${(-roomHalfH + 1).toFixed(1)}px, 0) rotateX(-90deg)`;
   } else {
-    transform = `translate3d(-50%, -50%, ${geom.zNiche.toFixed(1)}px) translate3d(0, ${(roomHalfH - 3).toFixed(1)}px, 0) rotateX(90deg)`;
+    transform = `translate3d(-50%, -50%, ${geom.zNiche.toFixed(1)}px) translate3d(0, ${(roomHalfH - 1).toFixed(1)}px, 0) rotateX(90deg)`;
   }
 
   // Compensate gently for dwell perspective scale so rendered body copy stays >= 16px on screen
@@ -809,14 +809,14 @@ export function TunnelStage() {
     return () => obs.disconnect();
   }, [isFallback]);
 
-  // Update shared bridge values + Nav.tsx `data-emerge-active` + active station key (only on station switch)
+  // Update shared bridge values synchronously from exact same `interpolateKeyframes` + Nav.tsx active flag
   useMotionValueEvent(p, "change", (latest) => {
     if (isFallback) return;
     const tb = tunnelBridge.state;
     tb.p = latest;
-    tb.travel = travel.get();
-    tb.yaw = yaw.get() * metrics.yawScale;
-    tb.pitch = pitch.get() * metrics.pitchScale;
+    tb.travel = interpolateKeyframes(latest, KEYS, TRAVEL) * metrics.L;
+    tb.yaw = interpolateKeyframes(latest, KEYS, YAW) * metrics.yawScale;
+    tb.pitch = interpolateKeyframes(latest, KEYS, PITCH) * metrics.pitchScale;
     tb.active = latest > 0.002;
 
     if (sectionRef.current) {
