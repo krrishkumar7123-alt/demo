@@ -217,6 +217,8 @@ function TunnelPillarPanel({
  * Scroll-linked CRT power-on sequence inside the TV aperture (strictly reversible; max 1 flash per pass).
  */
 function CRTPowerOnOverlay({ p }: { p: MotionValue<number> }) {
+  // Subtle glowing white CRT static + horizontal scanlines while seen at the end of the corridor
+  const distantStaticOpacity = useTransform(p, [0.02, 0.12, 0.85, 0.91], [0.55, 0.92, 0.88, 0]);
   const lineX = useTransform(p, [CRT_BEATS.lineStart, CRT_BEATS.lineEnd], [0, 1]);
   const lineOpacity = useTransform(
     p,
@@ -245,6 +247,12 @@ function CRTPowerOnOverlay({ p }: { p: MotionValue<number> }) {
       <motion.div
         className="absolute inset-x-0 bottom-0 h-1/2 origin-bottom bg-[#040407]"
         style={{ scaleY: shutterScaleY }}
+      />
+
+      {/* Glowing white static & horizontal scanlines visible at the vanishing point down the hallway */}
+      <motion.div
+        className="s2-crt-distant-static absolute inset-0"
+        style={{ opacity: distantStaticOpacity }}
       />
 
       {/* Glowing horizontal CRT beam line (0.90 -> 0.92) */}
@@ -503,15 +511,15 @@ export function TunnelStage() {
     return `translateZ(${metrics.P.toFixed(1)}px) rotateX(${x.toFixed(3)}deg) rotateY(${y.toFixed(3)}deg) translateZ(${(-metrics.P).toFixed(1)}px) translateZ(${z.toFixed(1)}px)`;
   });
 
-  // Studio backdrop behind the real TV fades in smoothly as walls ahead dim (0.78 -> 0.93)
+  // Studio backdrop behind the real TV fades in smoothly as corridor walls dim (0.78 -> 0.93)
   const studioBackdropOpacity = useTransform(p, [0.78, 0.93], [0, 1]);
   const stampOpacity = useTransform(p, [0.02, 0.05, 0.1], [0, 0.9, 0]);
-  const tvAnchorOpacity = useTransform(p, [0, 0.08, 0.3], [0, 0.45, 1]);
+  const tvAnchorOpacity = useTransform(p, [0, 0.04, 0.14], [0, 0.72, 1]);
   const tvHeadingOpacity = useTransform(p, [0.84, 0.94], [0, 1]);
   const tvHintOpacity = useTransform(p, [0.92, 0.97], [0, 1]);
   const hudOpacity = useTransform(p, [0.06, 0.14, 0.92, 0.98], [0, 0.92, 0.92, 0.55]);
 
-  // Synchronize live tunnel camera state to the shared WebGL2 renderer (zero React re-renders per frame)
+  // Synchronize live tunnel camera state to the shared WebGL2 renderer without wiping `inView` on resize
   useEffect(() => {
     if (isFallback) {
       resetTunnelBridge();
@@ -528,11 +536,14 @@ export function TunnelStage() {
     tb.roomHalfH = metrics.roomHalfH;
     tb.yaw = yaw.get() * metrics.yawScale;
     tb.pitch = pitch.get() * metrics.pitchScale;
+  }, [isFallback, metrics, viewport.vw, viewport.vh, yaw, pitch]);
 
+  // Reset shared tunnel bridge ONLY on actual unmount / fallback switch
+  useEffect(() => {
     return () => {
       resetTunnelBridge();
     };
-  }, [isFallback, metrics, viewport.vw, viewport.vh, yaw, pitch]);
+  }, [isFallback]);
 
   // Pause WebGL tunnel pass cleanly whenever section scrolls off-screen
   useEffect(() => {

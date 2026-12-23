@@ -1252,11 +1252,11 @@ export async function mountScene1Engine(
     if (heroActive) {
       const explodeSpan = Math.max(0.01, cfg.timeline.explodeEnd - cfg.timeline.explodeStart);
     const rawExplodeT = clamp((smoothProgress - cfg.timeline.explodeStart) / explodeSpan, 0, 1);
-    // When Scene 2 tunnel is mounted, sync burst dispersal cleanly to tunnel beat 0.00..0.14
-    const explodeT = tb.mounted && tb.p > 0.001 ? clamp(tb.p / 0.14, 0, 1) : rawExplodeT;
+    // When Scene 2 tunnel is mounted, sync burst dispersal cleanly to tunnel beat 0.00..0.11
+    const explodeT = tb.mounted && tb.p > 0.001 ? clamp(tb.p / 0.11, 0, 1) : rawExplodeT;
     const postFade =
       tb.mounted && tb.p > 0.001
-        ? 1 - smoothstep(0.09, 0.18, tb.p)
+        ? 1 - smoothstep(0.035, 0.105, tb.p)
         : 1 - smoothstep(cfg.timeline.explodeEnd - 0.02, 0.93, smoothProgress);
     const settlePulse =
       smoothProgress >= cfg.timeline.settleStart && smoothProgress <= cfg.timeline.explodeStart + 0.02

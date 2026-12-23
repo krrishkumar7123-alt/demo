@@ -16,7 +16,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from "react";
 import { DEFAULT_SCENE1_CONFIG } from "@/components/genzone/scene1/config";
@@ -404,14 +403,13 @@ export function Scroll3DTrack({
   className?: string;
   children: ReactNode;
 }) {
-  const { active, isMobile, registerTrack } = useScroll3D();
-  const trackVh = isMobile
-    ? DEFAULT_SCENE1_CONFIG.wrapperHeightVh.mobile
-    : DEFAULT_SCENE1_CONFIG.wrapperHeightVh.desktop;
-  const trackStyle: CSSProperties | undefined = active ? { height: `${trackVh}dvh` } : undefined;
+  const { active, registerTrack } = useScroll3D();
 
   return (
-    <div ref={registerTrack} className={className} style={trackStyle}>
+    <div
+      ref={registerTrack}
+      className={`${active ? "gz-hero-track " : ""}${className ?? ""}`.trim()}
+    >
       {/* Span the full scrollable runway so unmodified Nav.tsx keeps #home active up to 0.75 */}
       {id && (
         <span
