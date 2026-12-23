@@ -38,14 +38,14 @@ html [data-scene2-section].s2-tunnel-track {
   }
 }
 
-/* Keep Scene 2 DOM wall text hidden until Scene 1 reaches revealStart (0.55), then fade cleanly */
+/* Keep Scene 2 DOM hidden before revealStart (0.55); never apply opacity < 1 to .s2-tunnel-world (which flattens preserve-3d and pops the -4600px TV to z=0) */
 html[data-hero-before-reveal="true"] [data-scene2-section] .s2-tunnel-world,
 html[data-hero-before-reveal="true"] [data-scene2-section] [data-tunnel-hud] {
   visibility: hidden !important;
   pointer-events: none !important;
 }
 
-html [data-scene2-section] .s2-tunnel-world {
+html [data-scene2-section] .s2-graffiti > * {
   opacity: var(--scene2-dom-opacity, 1);
 }
 
