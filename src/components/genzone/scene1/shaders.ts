@@ -235,18 +235,27 @@ export const LOGO_QUAD_FRAG = /* glsl */ `
   varying vec2 vUv;
 
   void main() {
-    // Crop strictly to circular badge so black corners never occlude back spiral words
+    // Tight circular mask removing perimeter edge speckles
     vec2 c = vUv - 0.5;
     float dist = length(c);
-    if (dist > 0.495) discard;
+    if (dist > 0.488) discard;
 
     vec4 tex = texture2D(tMap, vUv);
-    float edge = smoothstep(0.495, 0.468, dist);
-    float alpha = tex.a * edge * uAlpha;
-    if (alpha < 0.015) discard;
+    float maxC = max(tex.r, max(tex.g, tex.b));
+    float minC = min(tex.r, min(tex.g, tex.b));
+    float chroma = maxC - minC;
+    float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+    float signal = max(maxC, lum + chroma * 0.22);
 
-    // Premultiply RGB for crisp compositing on transparent WebGL canvas
-    gl_FragColor = vec4(tex.rgb * alpha, alpha);
+    // Key out black circular disc so only GENZONE lettering & vivid bevels render over corridor
+    float discKey = smoothstep(0.08, 0.28, signal);
+    vec3 cleanRgb = clamp(tex.rgb / max(discKey, 0.24), 0.0, 1.0);
+    float rimEdge = smoothstep(0.486, 0.455, dist);
+    float alpha = tex.a * discKey * rimEdge * uAlpha;
+    if (alpha < 0.02) discard;
+
+    // Premultiply RGB matching gl.ONE, gl.ONE_MINUS_SRC_ALPHA compositing
+    gl_FragColor = vec4(cleanRgb * alpha, alpha);
   }
 `;
 

@@ -1,5 +1,12 @@
 export type Scene1Tier = "desktop" | "tablet" | "mobile" | "fallback";
 
+// Feature flags replacing legacy Scene 1 decorations without deleting dead code paths
+export const SCENE1_WORDS_ENABLED = false;
+export const SCENE1_SHAPES_ENABLED = false;
+export const SCENE1_AIR_DUST_ENABLED = false;
+export const SCENE1_HEADLINE_ENABLED = true;
+export const SCENE1_FAR_SCREEN_ENABLED = true;
+
 export interface Scene1StrandConfig {
   radiusMul: number;
   tiltXDeg: number;
@@ -14,17 +21,44 @@ export interface Scene1StrandConfig {
 
 export interface Scene1Config {
   enabled: boolean;
+  flags: {
+    wordsEnabled: boolean;
+    shapesEnabled: boolean;
+    airDustEnabled: boolean;
+    headlineEnabled: boolean;
+    farScreenEnabled: boolean;
+  };
   wrapperHeightVh: {
     desktop: number;
     mobile: number;
   };
+  /** Single palette source derived directly from .text-neon CSS stops (--neon-cyan, --neon-pink, --neon-yellow) */
   palette: {
     cyan: string;
-    pink: string;
+    violet: string;
     purple: string;
-    white: string;
+    pink: string;
+    orange: string;
     yellow: string;
+    white: string;
+    charcoalDark: string;
+    charcoalMid: string;
+    charcoalLight: string;
     background: string;
+  };
+  corridor: {
+    enabled: boolean;
+    ribbonOpacityDesktop: number;
+    ribbonOpacityMobile: number;
+    ribbonScrollSpeed: number;
+    grainOpacity: number;
+    calmCenterWidthFrac: number;
+    fogDensity: number;
+    swayDeg: number;
+    pointerParallaxDeg: number;
+    dollyFraction: number;
+    farScreenBrightness: number;
+    posterCrossfadeMs: number;
   };
   tiers: Record<
     Scene1Tier,
@@ -35,6 +69,8 @@ export interface Scene1Config {
       orbitBurstParticles: number;
       strands: number;
       maxDpr: number;
+      ribbonOctaves: number;
+      floorReflection: boolean;
     }
   >;
   assembly: {
@@ -87,46 +123,79 @@ export interface Scene1Config {
   };
   fallbackRasterLogo: string;
   fallbackSvgLogo: string;
+  corridorPosterUrl: string;
 }
 
 export const DEFAULT_SCENE1_CONFIG: Scene1Config = {
   enabled: true,
+  flags: {
+    wordsEnabled: SCENE1_WORDS_ENABLED,
+    shapesEnabled: SCENE1_SHAPES_ENABLED,
+    airDustEnabled: SCENE1_AIR_DUST_ENABLED,
+    headlineEnabled: SCENE1_HEADLINE_ENABLED,
+    farScreenEnabled: SCENE1_FAR_SCREEN_ENABLED,
+  },
   wrapperHeightVh: {
-    desktop: 420,
-    mobile: 340,
+    desktop: 300,
+    mobile: 260,
   },
   palette: {
     cyan: "#00D9FF",
+    violet: "#8A4FFF",
+    purple: "#8A4FFF",
     pink: "#FF168A",
-    purple: "#9B51E0",
-    white: "#FFFFFF",
+    orange: "#FF7A2F",
     yellow: "#FFD500",
-    background: "#050505",
+    white: "#FFFFFF",
+    charcoalDark: "#0B0B0E",
+    charcoalMid: "#101014",
+    charcoalLight: "#15151A",
+    background: "#0B0B0E",
+  },
+  corridor: {
+    enabled: true,
+    ribbonOpacityDesktop: 0.32,
+    ribbonOpacityMobile: 0.22,
+    ribbonScrollSpeed: 0.016,
+    grainOpacity: 0.04,
+    calmCenterWidthFrac: 0.34,
+    fogDensity: 0.00024,
+    swayDeg: 0.3,
+    pointerParallaxDeg: 1.5,
+    dollyFraction: 0.28,
+    farScreenBrightness: 0.38,
+    posterCrossfadeMs: 400,
   },
   tiers: {
     desktop: {
       logoParticles: 14000,
-      dustParticles: 2100,
+      dustParticles: SCENE1_AIR_DUST_ENABLED ? 2100 : 0,
       textParticles: 3200,
-      orbitBurstParticles: 2400,
+      orbitBurstParticles: SCENE1_WORDS_ENABLED || SCENE1_SHAPES_ENABLED ? 2400 : 0,
       strands: 3,
       maxDpr: 1.5,
+      ribbonOctaves: 4,
+      floorReflection: true,
     },
     tablet: {
       logoParticles: 8000,
-      dustParticles: 1200,
+      dustParticles: SCENE1_AIR_DUST_ENABLED ? 1200 : 0,
       textParticles: 2000,
-      orbitBurstParticles: 1400,
+      orbitBurstParticles: SCENE1_WORDS_ENABLED || SCENE1_SHAPES_ENABLED ? 1400 : 0,
       strands: 2,
       maxDpr: 1.5,
+      ribbonOctaves: 3,
+      floorReflection: true,
     },
     mobile: {
       logoParticles: 4000,
-      dustParticles: 600,
+      dustParticles: SCENE1_AIR_DUST_ENABLED ? 600 : 0,
       textParticles: 1100,
-      orbitBurstParticles: 700,
+      orbitBurstParticles: SCENE1_WORDS_ENABLED || SCENE1_SHAPES_ENABLED ? 700 : 0,
       strands: 1,
       maxDpr: 1.5,
+      ribbonOctaves: 2,
+      floorReflection: false,
     },
     fallback: {
       logoParticles: 0,
@@ -135,6 +204,8 @@ export const DEFAULT_SCENE1_CONFIG: Scene1Config = {
       orbitBurstParticles: 0,
       strands: 0,
       maxDpr: 1,
+      ribbonOctaves: 2,
+      floorReflection: false,
     },
   },
   assembly: {
@@ -142,16 +213,16 @@ export const DEFAULT_SCENE1_CONFIG: Scene1Config = {
     repeatDurationMs: 2800,
     skipDurationMs: 300,
     logoCrossfadeMs: 400,
-    edgeDustRatio: 0.2,
+    edgeDustRatio: 0.16,
   },
   spiral: {
     defaultWords: ["REPEAT", "CREATE", "BUILD", "DESIGN", "CODE", "PERFORM"],
     totalScrollDeg: 360,
     idleDriftDegPerSec: 4.5,
-    enterStart: 0.03,
-    enterEnd: 0.28,
+    enterStart: 0.04,
+    enterEnd: 0.04,
     floating: {
-      enabled: true,
+      enabled: SCENE1_WORDS_ENABLED,
       opacityMin: 0.56,
       opacityMax: 0.74,
       driftLoopSec: 20,
@@ -198,13 +269,13 @@ export const DEFAULT_SCENE1_CONFIG: Scene1Config = {
     ],
   },
   timeline: {
-    restEnd: 0.03,
-    spiralStart: 0.03,
-    spiralEnd: 0.28,
-    settleStart: 0.28,
-    settleEnd: 0.36,
-    explodeStart: 0.36,
-    explodeEnd: 0.7,
+    restEnd: 0.04,
+    spiralStart: 0.04,
+    spiralEnd: 0.04,
+    settleStart: 0.04,
+    settleEnd: 0.12,
+    explodeStart: 0.12,
+    explodeEnd: 0.55,
     revealStart: 0.55,
     revealEnd: 1.0,
   },
@@ -221,6 +292,7 @@ export const DEFAULT_SCENE1_CONFIG: Scene1Config = {
   },
   fallbackRasterLogo: "/favicon.png",
   fallbackSvgLogo: "/genzone-fallback.svg",
+  corridorPosterUrl: "/scene1/corridor-poster.webp",
 };
 
 export function detectInitialTier(viewportWidth: number, cores?: number): Scene1Tier {

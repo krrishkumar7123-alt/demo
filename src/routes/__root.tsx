@@ -96,11 +96,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "preload", as: "image", href: "/scene1/corridor-poster.webp", fetchPriority: "high" },
     ],
     scripts: [
       {
         children:
           "(function(){try{var r=matchMedia('(prefers-reduced-motion:reduce)').matches;var s=/[?&]intro=skip\\b/i.test(location.search);var c=document.createElement('canvas');if(!r&&!s&&!!c.getContext('webgl2')){document.documentElement.setAttribute('data-scene1','assembling');}}catch(e){}})();",
+      },
+    ],
+    // Poster & inline blurred placeholder captured procedurally from OGL scene via Playwright (?intro=always&corridorPoster=1)
+    styles: [
+      {
+        children:
+          "html[data-scene1='assembling'],html[data-scene1='assembling'] body{background-color:#0b0b0e;background-image:url('data:image/webp;base64,UklGRrYCAABXRUJQVlA4WAoAAAAwAAAALwAAGgAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZBTFBIUAAAAAFPoKiNJDR29GYNZO8iIv6UuyREwCi2rTaDg+qAwUDdY6EaaBpwAHGQOH7b7CL6PwHUWKgicS5ok+lc6Nb9/aBP+L/SudCt41zQJqmxUEUAVlA4IIAAAADwAwCdASowABsAPqlAnEkoo6KhMBqqqRAVCWVqFFYmDRhyRTBS6gAAAP70WggHRUSSazB1osfEG/cfbjtF+ycxi/F1KLBKNxTNDtNW+/G3AhjaImYPGe8n5XaDBf/jIdHRmGVYltXA3nY2z9ceUQAA');background-attachment:fixed;background-size:cover;background-position:center;}",
       },
     ],
   }),

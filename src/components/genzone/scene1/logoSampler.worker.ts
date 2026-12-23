@@ -52,9 +52,18 @@ self.onmessage = async (event: MessageEvent<SampleWorkerRequest>) => {
       const g = data[o + 1]! / 255;
       const b = data[o + 2]! / 255;
       const a = data[o + 3]! / 255;
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      const chroma = maxC - minC;
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      if (a <= 0.2 || lum <= 0.16) continue;
-      totalWeight += Math.pow(lum, 0.85) * a;
+      // Skip dark disc background & low-contrast perimeter compression speckles
+      if (a <= 0.28 || maxC <= 0.22 || (lum <= 0.2 && chroma < 0.24)) continue;
+      const px = i % SIZE;
+      const py = (i - px) / SIZE;
+      const rNorm = Math.hypot(px / SIZE - 0.5, py / SIZE - 0.5) * 2;
+      if (rNorm > 0.94 && maxC < 0.48) continue;
+
+      totalWeight += Math.pow(Math.max(lum, chroma * 0.9), 0.85) * a;
       litIndices.push(i);
       weights.push(totalWeight);
     }

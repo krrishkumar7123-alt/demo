@@ -18,6 +18,7 @@ import {
   type Scene1Tier,
 } from "./config";
 import { loadAndSampleLogo, mulberry32 } from "./logoSampler";
+import { createCorridorScene, type CorridorQualityOverride } from "./corridor";
 import { sampleHeroTextSnapshot, type TextSnapshotInput } from "./textSampler";
 import {
   DECOR_FRAG,
@@ -301,8 +302,13 @@ export async function mountScene1Engine(
   const camera = new Camera(gl, { fov: fovDeg, near: 0.1, far: 40 });
   camera.position.set(0, 0, camZ);
   const scene = new Transform();
+  const corridor = createCorridorScene(gl, cfg, tier);
   // Reuse the EXACT same WebGL2 renderer & context for Scene 2's 3D tunnel (never a second WebGL context)
   const tunnel = createTunnelScene(gl, tunnelBridge.state.lowEnd);
+
+  const posterMode =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("corridorPoster") === "1";
 
   let vw = window.innerWidth || 1440;
   let vh = window.innerHeight || 900;
@@ -313,9 +319,10 @@ export async function mountScene1Engine(
 
   const paletteRgb = [
     hexToRgbVec(cfg.palette.cyan),
+    hexToRgbVec(cfg.palette.violet),
     hexToRgbVec(cfg.palette.pink),
-    hexToRgbVec(cfg.palette.purple),
-    hexToRgbVec(cfg.palette.white),
+    hexToRgbVec(cfg.palette.orange),
+    hexToRgbVec(cfg.palette.yellow),
   ];
 
   // Shared GPU resources to dispose cleanly on unmount
@@ -329,11 +336,14 @@ export async function mountScene1Engine(
   const decorBuilt = buildDecorGeometry(gl, cfg.palette);
   geometriesToDispose.push(decorBuilt.geo);
 
-  // Pure analytic radial glow quad slightly behind the logo (z = -0.06) — zero 8-bit canvas quantization
+  // Pure analytic radial glow quad slightly behind the logo (z = -0.06) using Scene 1 palette stops only
   const glowProgram = new Program(gl, {
     vertex: LOGO_QUAD_VERT,
     fragment: /* glsl */ `
       precision highp float;
+      uniform vec3 uCyan;
+      uniform vec3 uPink;
+      uniform vec3 uViolet;
       uniform float uAlpha;
       uniform float uHoldPulse;
       varying vec2 vUv;
@@ -343,13 +353,16 @@ export async function mountScene1Engine(
         if (r > 1.0) discard;
         float inner = exp(-r * r * 6.5);
         float outer = exp(-r * r * 3.0) * smoothstep(1.0, 0.25, r);
-        vec3 col = mix(vec3(0.0, 0.85, 1.0), vec3(1.0, 0.086, 0.54), smoothstep(-0.6, 0.6, p.x));
-        col = mix(col, vec3(0.61, 0.32, 0.88), smoothstep(0.25, 0.85, r));
+        vec3 col = mix(uCyan, uPink, smoothstep(-0.6, 0.6, p.x));
+        col = mix(col, uViolet, smoothstep(0.25, 0.85, r));
         float intensity = (inner * 0.20 + outer * 0.11) * uAlpha * (1.0 + uHoldPulse * 0.45);
         gl_FragColor = vec4(col * intensity, intensity);
       }
     `,
     uniforms: {
+      uCyan: { value: hexToRgbVec(cfg.palette.cyan) },
+      uPink: { value: hexToRgbVec(cfg.palette.pink) },
+      uViolet: { value: hexToRgbVec(cfg.palette.violet) },
       uLogoSize: { value: 2.2 },
       uHoldPulse: { value: 0 },
       uSettlePulse: { value: 0 },
@@ -374,7 +387,7 @@ export async function mountScene1Engine(
   });
   texturesToDispose.push(emptyTex);
 
-  // Crisp full-res circular logo quad at z = 0 (writes depth so back spiral words sit behind logo)
+  // Crisp full-res circular logo quad at z = 0 with premultiplied soft disc cutout
   const logoProgram = new Program(gl, {
     vertex: LOGO_QUAD_VERT,
     fragment: LOGO_QUAD_FRAG,
@@ -389,12 +402,13 @@ export async function mountScene1Engine(
     depthTest: true,
     depthWrite: true,
   });
+  logoProgram.setBlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const logoMesh = new Mesh(gl, { geometry: logoQuadGeo, program: logoProgram });
   logoMesh.position.z = 0;
   logoMesh.renderOrder = 1;
   logoMesh.setParent(scene);
 
-  // Decorative floating perimeter sprites (stay hidden until assembly completes)
+  // Decorative floating perimeter sprites gated behind SCENE1_SHAPES_ENABLED
   const decorProgram = new Program(gl, {
     vertex: DECOR_VERT,
     fragment: DECOR_FRAG,
@@ -410,6 +424,7 @@ export async function mountScene1Engine(
   });
   const decorMesh = new Mesh(gl, { geometry: decorBuilt.geo, program: decorProgram });
   decorMesh.renderOrder = 3;
+  decorMesh.visible = cfg.flags.shapesEnabled;
   decorMesh.setParent(scene);
 
   // Particle system state (rebuilt only on tier downgrade or text snapshot update)
@@ -739,8 +754,10 @@ export async function mountScene1Engine(
     const textSample = lastTextSnapshot
       ? sampleHeroTextSnapshot(lastTextSnapshot, tierCfg.textParticles)
       : { normPositions: new Float32Array(0), colors: new Float32Array(0), count: 0 };
-    const orbitBurstCount = tierCfg.orbitBurstParticles;
-    const total = sampled.count + tierCfg.dustParticles + textSample.count + orbitBurstCount;
+    const orbitBurstCount =
+      cfg.flags.wordsEnabled || cfg.flags.shapesEnabled ? tierCfg.orbitBurstParticles : 0;
+    const dustCount = cfg.flags.airDustEnabled ? tierCfg.dustParticles : 0;
+    const total = sampled.count + dustCount + textSample.count + orbitBurstCount;
     const targets = new Float32Array(total * 3);
     const origins = new Float32Array(total * 3);
     const colors = new Float32Array(total * 3);
@@ -749,23 +766,16 @@ export async function mountScene1Engine(
     const dirs = new Float32Array(total * 3);
     const rng = mulberry32(0x1f2e3d);
 
-    // Slightly more pink/cyan/purple than white so explosion reads vivid neon over About
+    // Burst palette sourced exclusively from GENZONE headline gradient stops
     const burstPalette = [
       hexToRgbVec(cfg.palette.cyan),
+      hexToRgbVec(cfg.palette.violet),
       hexToRgbVec(cfg.palette.pink),
-      hexToRgbVec(cfg.palette.purple),
-      hexToRgbVec(cfg.palette.cyan),
-      hexToRgbVec(cfg.palette.pink),
-      hexToRgbVec(cfg.palette.white),
+      hexToRgbVec(cfg.palette.orange),
+      hexToRgbVec(cfg.palette.yellow),
     ];
 
-    const spiralPalette = [
-      hexToRgbVec(cfg.palette.cyan),
-      hexToRgbVec(cfg.palette.pink),
-      hexToRgbVec(cfg.palette.yellow),
-      hexToRgbVec(cfg.palette.purple),
-      hexToRgbVec(cfg.palette.white),
-    ];
+    const spiralPalette = burstPalette;
 
     // Logo particles
     for (let i = 0; i < sampled.count; i += 1) {
@@ -821,8 +831,8 @@ export async function mountScene1Engine(
       seeds[i4 + 3] = rng() < cfg.assembly.edgeDustRatio ? 0.1 : 0.6;
     }
 
-    // Ambient atmospheric dust particles
-    for (let j = 0; j < tierCfg.dustParticles; j += 1) {
+    // Ambient atmospheric dust particles (gated off by default behind SCENE1_AIR_DUST_ENABLED)
+    for (let j = 0; j < dustCount; j += 1) {
       const i = sampled.count + j;
       const i3 = i * 3;
       const i4 = i * 4;
@@ -852,7 +862,7 @@ export async function mountScene1Engine(
     }
 
     // DOM text snapshot particles (role = 3.0) — align pixel-for-pixel with h1 + subtitle at uExplode = 0
-    const textOffset = sampled.count + tierCfg.dustParticles;
+    const textOffset = sampled.count + dustCount;
     for (let j = 0; j < textSample.count; j += 1) {
       const i = textOffset + j;
       const i3 = i * 3;
@@ -1028,6 +1038,10 @@ export async function mountScene1Engine(
   }
 
   async function rebuildWordSpiral(rawWords: string[]) {
+    if (!cfg.flags.wordsEnabled) {
+      clearWordMeshes();
+      return;
+    }
     const words =
       rawWords.length > 0 ? rawWords : await fetchUniqueMarqueeWords(cfg.spiral.defaultWords);
     if (disposed) return;
@@ -1143,10 +1157,11 @@ export async function mountScene1Engine(
   const pointerCur: [number, number] = [0, 0];
   let pointerActive = 0;
 
-  // Startup frame-time auto-downgrade probe (drops 1 tier if avg > 20ms after settling)
+  // Startup frame-time auto-downgrade probe (first corridor quality, then tier step-down if avg > 20ms)
   let probeFrames = 0;
   let probeSumMs = 0;
   let probeDone = tier === "mobile" || tier === "fallback";
+  let corridorQualityStep = 0;
   let rebuildingTier = false;
 
   const handleContextLost = (e: Event) => {
@@ -1194,8 +1209,8 @@ export async function mountScene1Engine(
 
   updateViewportMetrics();
 
-  // Render cheap scattered ambient dust immediately BEFORE awaiting logo fetch/decode/sampling
-  if (!options.skipInitialAssembly) {
+  // Render live architectural corridor IMMEDIATELY (no instant air dust dots when SCENE1_AIR_DUST_ENABLED is false)
+  if (!options.skipInitialAssembly && cfg.flags.airDustEnabled) {
     buildInstantDustCloud(tier);
   }
 
@@ -1249,183 +1264,199 @@ export async function mountScene1Engine(
     clearedAfterFade = false;
 
     // Also skip the expensive hero uniform update loop once hero particles have fully dispersed into tunnel dust
+    let corridorFocus = 1;
+    let corridorDolly = 0;
+    let corridorFlare = 0;
+    let corridorAlpha = 0;
+    let pointerNormX = 0;
+    let pointerNormY = 0;
+
     if (heroActive) {
       const explodeSpan = Math.max(0.01, cfg.timeline.explodeEnd - cfg.timeline.explodeStart);
-    const rawExplodeT = clamp((smoothProgress - cfg.timeline.explodeStart) / explodeSpan, 0, 1);
-    // When Scene 2 tunnel is mounted, sync burst dispersal cleanly to tunnel beat 0.00..0.11
-    const explodeT = tb.mounted && tb.p > 0.001 ? clamp(tb.p / 0.11, 0, 1) : rawExplodeT;
-    const postFade =
-      tb.mounted && tb.p > 0.001
-        ? 1 - smoothstep(0.035, 0.105, tb.p)
-        : 1 - smoothstep(cfg.timeline.explodeEnd - 0.02, 0.93, smoothProgress);
-    const settlePulse =
-      smoothProgress >= cfg.timeline.settleStart && smoothProgress <= cfg.timeline.explodeStart + 0.02
-        ? Math.sin(
-            clamp(
-              (smoothProgress - cfg.timeline.settleStart) /
-                Math.max(0.01, cfg.timeline.explodeStart + 0.02 - cfg.timeline.settleStart),
-              0,
-              1,
-            ) * Math.PI,
-          )
-        : 0;
+      const rawExplodeT = clamp((smoothProgress - cfg.timeline.explodeStart) / explodeSpan, 0, 1);
+      // Drive explosion strictly from hero timeline (0.12..0.55) so crossing revealStart never re-triggers a second burst
+      const explodeT = rawExplodeT;
+      const postFade = 1 - smoothstep(cfg.timeline.revealStart + 0.08, 0.94, smoothProgress);
+      const settleSpan = Math.max(0.01, cfg.timeline.settleEnd - cfg.timeline.settleStart);
+      const settleLocal = clamp((smoothProgress - cfg.timeline.settleStart) / settleSpan, 0, 1);
+      const settlePulse =
+        smoothProgress >= cfg.timeline.settleStart && smoothProgress <= cfg.timeline.explodeStart + 0.02
+          ? Math.sin(
+              clamp(
+                (smoothProgress - cfg.timeline.settleStart) /
+                  Math.max(0.01, cfg.timeline.explodeStart + 0.02 - cfg.timeline.settleStart),
+                0,
+                1,
+              ) * Math.PI,
+            )
+          : 0;
 
-    // Only advance the assembly clock once real logo particle buffers are uploaded
-    // AND after the first logo frame has actually rendered at assemble = 0!
-    if (logoBuffersReady && !options.skipInitialAssembly) {
-      if (!firstLogoFrameRendered) {
-        firstLogoFrameRendered = true;
-        assemble = 0;
-        assembleStart = 0;
-        assembleElapsedMs = 0;
-        try {
-          performance.mark("scene1:t0-assembly-start");
-        } catch {
-          // ignore
-        }
-        cb.onFirstFrame?.();
-      } else if (assemble < assembleTarget) {
-        assembleElapsedMs += clampedDtMs;
-        const frac = clamp(assembleElapsedMs / Math.max(1, assembleDurMs), 0, 1);
-        assemble = assembleStart + (assembleTarget - assembleStart) * frac;
-        if (assemble >= 0.999) {
-          assemble = 1;
-          if (!assemblyFired) {
-            assemblyFired = true;
-            holdPulseElapsed = 0;
-            try {
-              performance.mark("scene1:assembly-complete");
-            } catch {
-              // ignore
+      corridorFocus = options.skipInitialAssembly || posterMode ? 1 : smoothstep(0.12, 0.96, assemble);
+      corridorDolly = clamp(settleLocal * 0.14 + explodeT * 0.86, 0, 1);
+      corridorFlare = Math.sin(explodeT * Math.PI) * 0.85;
+      corridorAlpha = posterMode ? 1 : 1 - smoothstep(cfg.timeline.revealStart + 0.02, cfg.timeline.revealStart + 0.30, smoothProgress);
+
+      // Only advance the assembly clock once real logo particle buffers are uploaded
+      // AND after the first logo frame has actually rendered at assemble = 0!
+      if (!posterMode && logoBuffersReady && !options.skipInitialAssembly) {
+        if (!firstLogoFrameRendered) {
+          firstLogoFrameRendered = true;
+          assemble = 0;
+          assembleStart = 0;
+          assembleElapsedMs = 0;
+          try {
+            performance.mark("scene1:t0-assembly-start");
+          } catch {
+            // ignore
+          }
+          cb.onFirstFrame?.();
+        } else if (assemble < assembleTarget) {
+          assembleElapsedMs += clampedDtMs;
+          const frac = clamp(assembleElapsedMs / Math.max(1, assembleDurMs), 0, 1);
+          assemble = assembleStart + (assembleTarget - assembleStart) * frac;
+          if (assemble >= 0.999) {
+            assemble = 1;
+            if (!assemblyFired) {
+              assemblyFired = true;
+              holdPulseElapsed = 0;
+              try {
+                performance.mark("scene1:assembly-complete");
+              } catch {
+                // ignore
+              }
+              cb.onAssemblyComplete?.();
             }
-            cb.onAssemblyComplete?.();
           }
         }
       }
-    }
 
-    // Crisp logo, glow, decorative shapes, and staggered floating words fade in ONLY AFTER assembly completes
-    let revealAlpha = 0;
-    if (assemblyFired) {
-      logoFadeElapsed += clampedDtMs;
-      revealAlpha = smoothstep(0, cfg.assembly.logoCrossfadeMs, logoFadeElapsed);
-      if (cfg.spiral.floating.enabled) {
-        floatFadeElapsed += clampedDtMs;
+      // Crisp logo & soft glow fade in strictly AFTER particle assembly completes
+      let revealAlpha = posterMode ? 0 : 0;
+      if (!posterMode && assemblyFired) {
+        logoFadeElapsed += clampedDtMs;
+        revealAlpha = smoothstep(0, cfg.assembly.logoCrossfadeMs, logoFadeElapsed);
+        if (cfg.flags.wordsEnabled && cfg.spiral.floating.enabled) {
+          floatFadeElapsed += clampedDtMs;
+        }
+      }
+
+      // Soft arrival pulse
+      let holdPulse = 0;
+      if (holdPulseElapsed >= 0 && holdPulseElapsed < 750) {
+        holdPulseElapsed += clampedDtMs;
+        holdPulse = Math.sin((holdPulseElapsed / 750) * Math.PI);
+      }
+
+      // Pointer smoothing
+      pointerCur[0] += (pointerTarget[0] - pointerCur[0]) * (1 - Math.exp(-dtSec * 14));
+      pointerCur[1] += (pointerTarget[1] - pointerCur[1]) * (1 - Math.exp(-dtSec * 14));
+      const pWeight = pointerActive > 0 ? 1 : 0;
+      pointerNormX = clamp(pointerCur[0] / Math.max(1, visW * 0.5), -1, 1) * pWeight;
+      pointerNormY = clamp(pointerCur[1] / Math.max(1, visH * 0.5), -1, 1) * pWeight;
+
+      const spiralSpan = Math.max(0.01, cfg.timeline.spiralEnd - cfg.timeline.spiralStart);
+      const wrapGlobal = clamp((smoothProgress - cfg.timeline.spiralStart) / spiralSpan, 0, 1);
+
+      if (particleProgram && !posterMode) {
+        particleProgram.uniforms["uTime"]!.value = tSec;
+        particleProgram.uniforms["uAssemble"]!.value = logoBuffersReady ? assemble : 0.7;
+        particleProgram.uniforms["uHoldPulse"]!.value = holdPulse;
+        particleProgram.uniforms["uSettlePulse"]!.value = settlePulse;
+        particleProgram.uniforms["uProgress"]!.value = smoothProgress;
+        particleProgram.uniforms["uExplode"]!.value = explodeT;
+        particleProgram.uniforms["uPostFade"]!.value = postFade;
+        particleProgram.uniforms["uRestEnd"]!.value = cfg.timeline.restEnd;
+        particleProgram.uniforms["uLogoFade"]!.value = revealAlpha;
+        particleProgram.uniforms["uPointer"]!.value = pointerCur;
+        particleProgram.uniforms["uPointerActive"]!.value = pointerActive;
+        particleProgram.uniforms["uSpiralFocus"]!.value = wrapGlobal;
+      }
+
+      const logoExplodeFade = 1 - smoothstep(0, 0.16, explodeT);
+      logoProgram.uniforms["uAlpha"]!.value = posterMode ? 0 : revealAlpha * logoExplodeFade;
+      logoProgram.uniforms["uHoldPulse"]!.value = holdPulse;
+      logoProgram.uniforms["uSettlePulse"]!.value = settlePulse;
+      glowProgram.uniforms["uAlpha"]!.value = posterMode
+        ? 0
+        : revealAlpha * (0.78 + 0.24 * holdPulse + 0.28 * settlePulse) * (1 - smoothstep(0, 0.35, explodeT));
+      glowProgram.uniforms["uHoldPulse"]!.value = holdPulse;
+      glowProgram.uniforms["uSettlePulse"]!.value = settlePulse;
+
+      if (cfg.flags.shapesEnabled) {
+        decorProgram.uniforms["uTime"]!.value = tSec;
+        decorProgram.uniforms["uReveal"]!.value = revealAlpha;
+        decorProgram.uniforms["uExplode"]!.value = explodeT;
+        decorProgram.uniforms["uPointer"]!.value = pointerCur;
+      }
+
+      if (cfg.flags.wordsEnabled && wordSlots.length > 0) {
+        const totalScrollRad = (cfg.spiral.totalScrollDeg * Math.PI) / 180;
+        const idleRad = ((cfg.spiral.idleDriftDegPerSec * Math.PI) / 180) * tSec;
+        const baseSpiralR = Math.max(
+          logoWorldSize * 0.92,
+          vw < 640 ? visW * 0.34 : Math.min(visW * 0.22, visH * 0.3),
+        );
+        const baseWordH = (vw < 640 ? 0.05 : 0.068) * visH;
+        const wordDim = 1.0;
+        const staggerMs = cfg.spiral.floating.staggerMs;
+        const fadeInMs = cfg.spiral.floating.fadeInMs;
+        const wrapStagger = cfg.spiral.floating.wrapStaggerFrac;
+        const desktopParallax = vw >= 768 && pointerActive > 0;
+        const pNormX = desktopParallax ? clamp(pointerCur[0] / Math.max(1, visW * 0.5), -1, 1) : 0;
+        const pNormY = desktopParallax ? clamp(pointerCur[1] / Math.max(1, visH * 0.5), -1, 1) : 0;
+        const slotDenom = Math.max(1, wordSlots.length - 1);
+
+        for (let i = 0; i < wordSlots.length; i += 1) {
+          const slot = wordSlots[i]!;
+          const st = slot.strand;
+          const radius = baseSpiralR * st.radiusMul;
+          const wordH = baseWordH * st.wordScale;
+          const wordWorldW = wordH * slot.aspect;
+          const arcRad = Math.min(1.18, wordWorldW / Math.max(0.4, radius));
+
+          const stepRad = (Math.PI * 2) / Math.max(1, slot.wordsOnStrand);
+          const baseAngle =
+            slot.wordIndex * stepRad +
+            (st.phaseOffsetDeg * Math.PI) / 180 +
+            idleRad * st.speedMul +
+            wrapGlobal * totalScrollRad * st.speedMul;
+
+          const delayNorm = (slot.slotRank / slotDenom) * wrapStagger;
+          const localWrap = clamp((wrapGlobal - delayNorm) / Math.max(0.01, 1 - wrapStagger), 0, 1);
+          const easeWrap = 1 - Math.pow(1 - localWrap, 3);
+
+          const floatReveal =
+            cfg.spiral.floating.enabled && slot.floatRank >= 0
+              ? smoothstep(slot.floatRank * staggerMs, slot.floatRank * staggerMs + fadeInMs, floatFadeElapsed)
+              : 0;
+
+          const pScale = cfg.spiral.floating.pointerParallax * (1 + Math.abs(slot.floatZ) * 0.35) * (1 - easeWrap);
+          const yWave = Math.sin(baseAngle + slot.strandIndex) * st.yAmplitude * logoWorldSize;
+          const u = slot.program.uniforms;
+          u["uRadius"]!.value = radius;
+          u["uArcRad"]!.value = arcRad;
+          u["uPitch"]!.value = st.yAmplitude * 0.38 * Math.cos(baseAngle);
+          u["uBaseAngle"]!.value = baseAngle;
+          u["uYOffset"]!.value = st.yOffset * logoWorldSize + yWave;
+          u["uWordHeight"]!.value = wordH;
+          u["uWrap"]!.value = easeWrap;
+          u["uFloatReveal"]!.value = floatReveal;
+          u["uParallax"]!.value = [pNormX * pScale, pNormY * pScale];
+          u["uExplode"]!.value = explodeT;
+          u["uTime"]!.value = tSec;
+          u["uDim"]!.value = wordDim;
+        }
       }
     }
 
-    // Soft arrival pulse
-    let holdPulse = 0;
-    if (holdPulseElapsed >= 0 && holdPulseElapsed < 750) {
-      holdPulseElapsed += clampedDtMs;
-      holdPulse = Math.sin((holdPulseElapsed / 750) * Math.PI);
-    }
-
-    // Pointer smoothing
-    pointerCur[0] += (pointerTarget[0] - pointerCur[0]) * (1 - Math.exp(-dtSec * 14));
-    pointerCur[1] += (pointerTarget[1] - pointerCur[1]) * (1 - Math.exp(-dtSec * 14));
-
-    const spiralSpan = Math.max(0.01, cfg.timeline.spiralEnd - cfg.timeline.spiralStart);
-    const wrapGlobal = clamp((smoothProgress - cfg.timeline.spiralStart) / spiralSpan, 0, 1);
-    const totalScrollRad = (cfg.spiral.totalScrollDeg * Math.PI) / 180;
-    const idleRad = ((cfg.spiral.idleDriftDegPerSec * Math.PI) / 180) * tSec;
-
-    // Update particle uniforms (ZERO JS loop over particles!)
-    if (particleProgram) {
-      particleProgram.uniforms["uTime"]!.value = tSec;
-      // During instant dust phase (before logoBuffersReady), keep ambient dust visible cleanly
-      particleProgram.uniforms["uAssemble"]!.value = logoBuffersReady ? assemble : 0.7;
-      particleProgram.uniforms["uHoldPulse"]!.value = holdPulse;
-      particleProgram.uniforms["uSettlePulse"]!.value = settlePulse;
-      particleProgram.uniforms["uProgress"]!.value = smoothProgress;
-      particleProgram.uniforms["uExplode"]!.value = explodeT;
-      particleProgram.uniforms["uPostFade"]!.value = postFade;
-      particleProgram.uniforms["uRestEnd"]!.value = cfg.timeline.restEnd;
-      particleProgram.uniforms["uLogoFade"]!.value = revealAlpha;
-      particleProgram.uniforms["uPointer"]!.value = pointerCur;
-      particleProgram.uniforms["uPointerActive"]!.value = pointerActive;
-      particleProgram.uniforms["uSpiralFocus"]!.value = wrapGlobal;
-    }
-
-    // Crisp logo, soft glow, and shapes stay hidden (0) during particle assembly
-    const logoExplodeFade = 1 - smoothstep(0, 0.16, explodeT);
-    logoProgram.uniforms["uAlpha"]!.value = revealAlpha * logoExplodeFade;
-    logoProgram.uniforms["uHoldPulse"]!.value = holdPulse;
-    logoProgram.uniforms["uSettlePulse"]!.value = settlePulse;
-    glowProgram.uniforms["uAlpha"]!.value =
-      revealAlpha * (0.78 + 0.22 * holdPulse + 0.22 * settlePulse) * (1 - smoothstep(0, 0.35, explodeT));
-    glowProgram.uniforms["uHoldPulse"]!.value = holdPulse;
-    glowProgram.uniforms["uSettlePulse"]!.value = settlePulse;
-
-    decorProgram.uniforms["uTime"]!.value = tSec;
-    decorProgram.uniforms["uReveal"]!.value = revealAlpha;
-    decorProgram.uniforms["uExplode"]!.value = explodeT;
-    decorProgram.uniforms["uPointer"]!.value = pointerCur;
-
-    // Update word quads: resting background float -> staggered Bezier wrap onto tilted helix -> burst
-    const baseSpiralR = Math.max(
-      logoWorldSize * 0.92,
-      vw < 640 ? visW * 0.34 : Math.min(visW * 0.22, visH * 0.3),
-    );
-    const baseWordH = (vw < 640 ? 0.05 : 0.068) * visH;
-    const wordDim = 1.0;
-    const staggerMs = cfg.spiral.floating.staggerMs;
-    const fadeInMs = cfg.spiral.floating.fadeInMs;
-    const wrapStagger = cfg.spiral.floating.wrapStaggerFrac;
-    const desktopParallax = vw >= 768 && pointerActive > 0;
-    const pNormX = desktopParallax ? clamp(pointerCur[0] / Math.max(1, visW * 0.5), -1, 1) : 0;
-    const pNormY = desktopParallax ? clamp(pointerCur[1] / Math.max(1, visH * 0.5), -1, 1) : 0;
-    const slotDenom = Math.max(1, wordSlots.length - 1);
-
-    for (let i = 0; i < wordSlots.length; i += 1) {
-      const slot = wordSlots[i]!;
-      const st = slot.strand;
-      const radius = baseSpiralR * st.radiusMul;
-      const wordH = baseWordH * st.wordScale;
-      const wordWorldW = wordH * slot.aspect;
-      const arcRad = Math.min(1.18, wordWorldW / Math.max(0.4, radius));
-
-      const stepRad = (Math.PI * 2) / Math.max(1, slot.wordsOnStrand);
-      const baseAngle =
-        slot.wordIndex * stepRad +
-        (st.phaseOffsetDeg * Math.PI) / 180 +
-        idleRad * st.speedMul +
-        wrapGlobal * totalScrollRad * st.speedMul;
-
-      // Per-word staggered ease-out wrap over the first 40% of [spiralStart, spiralEnd] (0.03..0.28)
-      const delayNorm = (slot.slotRank / slotDenom) * wrapStagger;
-      const localWrap = clamp((wrapGlobal - delayNorm) / Math.max(0.01, 1 - wrapStagger), 0, 1);
-      const easeWrap = 1 - Math.pow(1 - localWrap, 3);
-
-      const floatReveal =
-        cfg.spiral.floating.enabled && slot.floatRank >= 0
-          ? smoothstep(slot.floatRank * staggerMs, slot.floatRank * staggerMs + fadeInMs, floatFadeElapsed)
-          : 0;
-
-      const pScale = cfg.spiral.floating.pointerParallax * (1 + Math.abs(slot.floatZ) * 0.35) * (1 - easeWrap);
-      const yWave = Math.sin(baseAngle + slot.strandIndex) * st.yAmplitude * logoWorldSize;
-      const u = slot.program.uniforms;
-      u["uRadius"]!.value = radius;
-      u["uArcRad"]!.value = arcRad;
-      u["uPitch"]!.value = st.yAmplitude * 0.38 * Math.cos(baseAngle);
-      u["uBaseAngle"]!.value = baseAngle;
-      u["uYOffset"]!.value = st.yOffset * logoWorldSize + yWave;
-      u["uWordHeight"]!.value = wordH;
-      u["uWrap"]!.value = easeWrap;
-      u["uFloatReveal"]!.value = floatReveal;
-      u["uParallax"]!.value = [pNormX * pScale, pNormY * pScale];
-      u["uExplode"]!.value = explodeT;
-      u["uTime"]!.value = tSec;
-      u["uDim"]!.value = wordDim;
-    }
-    }
-
-    // Single shared WebGL2 frame: always re-enable depthMask before clearing so depthWrite:false passes
-    // (particles/dust/post) never turn gl.clear(DEPTH_BUFFER_BIT) into a no-op!
+    // Single shared WebGL2 frame:
+    // 1. Scene 2 tunnel renders underneath once revealStart starts
+    // 2. Scene 1 corridor renders in front during 0..revealStart and smoothly crossfades away across revealStart..revealEnd
+    // 3. Hero logo + particles scatter through the corridor on top with clear depth separation
     gl.depthMask(true);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    if (tunnelActive) {
-      const tunnelIn = tb.p > 0.002 ? 1 : smoothstep(cfg.timeline.explodeStart - 0.01, cfg.timeline.explodeStart + 0.09, smoothProgress);
+    if (!posterMode && tunnelActive && smoothProgress >= cfg.timeline.revealStart - 0.02) {
+      const tunnelIn = smoothstep(cfg.timeline.revealStart - 0.02, cfg.timeline.revealStart + 0.06, smoothProgress);
       const tunnelOut = 1 - smoothstep(0.91, 0.96, tb.p);
       const tunnelAlpha = tunnelIn * tunnelOut;
       const dpr = Math.min(window.devicePixelRatio || 1, cfg.tiers[tier].maxDpr);
@@ -1436,40 +1467,75 @@ export async function mountScene1Engine(
       }
     }
     if (heroActive) {
-      renderer.render({ scene, camera, clear: false });
+      if (cfg.corridor.enabled && corridorAlpha > 0.004) {
+        corridor.render(renderer, {
+          vw,
+          vh,
+          tSec,
+          dollyT: corridorDolly,
+          breatheT: tSec,
+          pointerNormX,
+          pointerNormY,
+          focus: corridorFocus,
+          flare: corridorFlare,
+          corridorAlpha,
+          farScreenEnabled: cfg.flags.farScreenEnabled,
+        });
+        gl.depthMask(true);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+      }
+      if (!posterMode) {
+        renderer.render({ scene, camera, clear: false });
+      }
     }
 
     if (!firstFrameRendered) {
       firstFrameRendered = true;
+      document.documentElement.setAttribute("data-scene1-canvas", "ready");
       try {
         performance.mark("scene1:first-rendered-frame");
       } catch {
         // ignore
       }
-      if (options.skipInitialAssembly) {
+      if (options.skipInitialAssembly || posterMode) {
         cb.onFirstFrame?.();
       }
     }
 
-    // Startup frame-time probe: auto-drop one tier if avg > 20ms during first 24 frames post-assembly
+    // Startup frame-time probe: first drop ribbon animation, then floor reflection, then step down tier
     if (!probeDone && assemblyFired && !rebuildingTier) {
       if (rawDtMs > 0 && rawDtMs < 150) {
         probeFrames += 1;
         probeSumMs += rawDtMs;
       }
       if (probeFrames >= 24) {
-        probeDone = true;
         const avg = probeSumMs / probeFrames;
-        if (avg > 20 && tier !== "mobile" && tier !== "fallback") {
-          rebuildingTier = true;
-          const next = stepDownTier(tier);
-          tier = next;
-          cb.onTierChange?.(next);
-          buildParticleCloud(next)
-            .then(() => rebuildWordSpiral(activeWords))
-            .finally(() => {
-              rebuildingTier = false;
-            });
+        probeFrames = 0;
+        probeSumMs = 0;
+        if (avg > 20) {
+          if (corridorQualityStep === 0) {
+            corridorQualityStep = 1;
+            corridor.setQualityOverride("static-ribbons" satisfies CorridorQualityOverride);
+          } else if (corridorQualityStep === 1) {
+            corridorQualityStep = 2;
+            corridor.setQualityOverride("no-reflection" satisfies CorridorQualityOverride);
+          } else if (tier !== "mobile" && tier !== "fallback") {
+            probeDone = true;
+            rebuildingTier = true;
+            const next = stepDownTier(tier);
+            tier = next;
+            corridor.setTier(next);
+            cb.onTierChange?.(next);
+            buildParticleCloud(next)
+              .then(() => rebuildWordSpiral(activeWords))
+              .finally(() => {
+                rebuildingTier = false;
+              });
+          } else {
+            probeDone = true;
+          }
+        } else {
+          probeDone = true;
         }
       }
     }
@@ -1491,8 +1557,9 @@ export async function mountScene1Engine(
       if (options.skipInitialAssembly) {
         cb.onAssemblyComplete?.();
       }
-      // Load spiral word textures asynchronously OFF the frame-1 critical path
-      void rebuildWordSpiral(activeWords);
+      if (cfg.flags.wordsEnabled) {
+        void rebuildWordSpiral(activeWords);
+      }
     })
     .catch(() => {
       if (!disposed) cb.onFallback?.("particle-build-failed");
@@ -1573,7 +1640,9 @@ export async function mountScene1Engine(
       canvas.removeEventListener("webglcontextlost", handleContextLost);
       canvas.removeEventListener("webglcontextrestored", handleContextRestored);
       document.removeEventListener("visibilitychange", handleVisibility);
+      document.documentElement.removeAttribute("data-scene1-canvas");
       clearWordMeshes();
+      corridor.dispose();
       tunnel.dispose();
       if (particleGeo) particleGeo.remove();
       geometriesToDispose.forEach((g) => g.remove());

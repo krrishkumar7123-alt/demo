@@ -179,9 +179,10 @@ interface Scroll3DProps {
   children: ReactNode;
 }
 
-const REVEAL_START = DEFAULT_SCENE1_CONFIG.timeline.explodeStart; // 0.36
-const STAGE_FADE_START = 0.37;
-const STAGE_FADE_END = 0.43;
+const EXPLODE_START = DEFAULT_SCENE1_CONFIG.timeline.explodeStart; // 0.12
+const REVEAL_START = DEFAULT_SCENE1_CONFIG.timeline.revealStart; // 0.55
+const STAGE_FADE_START = EXPLODE_START + 0.01; // 0.13
+const STAGE_FADE_END = EXPLODE_START + 0.06; // 0.18
 
 /**
  * Shared Hero + Tunnel WebGL Scroll provider: hosts ONE persistent fixed WebGL2 canvas
@@ -259,13 +260,13 @@ export function Scroll3D({
     [STAGE_FADE_START, STAGE_FADE_END],
     [1, reduceMotion ? 1 : 0],
   );
-  // Hero solid dark backdrop behind z-[1] shared WebGL canvas fades out at burst start so the tunnel opens cleanly
+  // Hero corridor poster backdrop behind z-[1] shared WebGL canvas fades out across revealStart..revealEnd
   const heroBackdropFade = useTransform(
     heroProgress,
-    [REVEAL_START, REVEAL_START + 0.14],
+    [REVEAL_START, Math.min(1, REVEAL_START + 0.24)],
     [1, 0],
   );
-  const maxScrollPx = useMotionValue(2880);
+  const maxScrollPx = useMotionValue(1800);
 
   useEffect(() => {
     if (!trackEl) return;
@@ -286,13 +287,20 @@ export function Scroll3D({
 
   const domStateRef = useRef({ stagePe: "", vis: "", pe: "", act: "" });
 
-  // Synchronize pointer gating and Nav.tsx scroll-spy data-emerge-active attribute
-  // Note: Nav.tsx keeps "home" active while emergeActive !== "true" (0..0.55) and switches to "about" after 0.55.
+  // Synchronize pointer gating, early Scene 2 DOM hide before revealStart, and Nav.tsx scroll-spy
   useMotionValueEvent(heroProgress, "change", (latest) => {
-    const sPe = latest >= 0.38 ? "none" : "auto";
+    const sPe = latest >= EXPLODE_START + 0.02 ? "none" : "auto";
     if (stageRef.current && domStateRef.current.stagePe !== sPe) {
       domStateRef.current.stagePe = sPe;
       stageRef.current.style.pointerEvents = sPe;
+    }
+    if (typeof document !== "undefined" && active) {
+      const beforeRev = latest < REVEAL_START ? "true" : "false";
+      if (document.documentElement.dataset["heroBeforeReveal"] !== beforeRev) {
+        document.documentElement.dataset["heroBeforeReveal"] = beforeRev;
+      }
+      const revealOp = latest < REVEAL_START ? 0 : Math.min(1, (latest - REVEAL_START) / 0.16);
+      document.documentElement.style.setProperty("--scene2-dom-opacity", revealOp.toFixed(3));
     }
     if (emergeRef.current && active) {
       const vis = latest < REVEAL_START - 0.03 ? "hidden" : "visible";
@@ -316,7 +324,17 @@ export function Scroll3D({
   useEffect(() => {
     const cur = heroProgress.get();
     if (stageRef.current) {
-      stageRef.current.style.pointerEvents = active && cur >= 0.38 ? "none" : "auto";
+      stageRef.current.style.pointerEvents = active && cur >= EXPLODE_START + 0.02 ? "none" : "auto";
+    }
+    if (typeof document !== "undefined") {
+      if (!active) {
+        document.documentElement.dataset["heroBeforeReveal"] = "false";
+        document.documentElement.style.setProperty("--scene2-dom-opacity", "1");
+      } else {
+        document.documentElement.dataset["heroBeforeReveal"] = cur < REVEAL_START ? "true" : "false";
+        const revealOp = cur < REVEAL_START ? 0 : Math.min(1, (cur - REVEAL_START) / 0.16);
+        document.documentElement.style.setProperty("--scene2-dom-opacity", revealOp.toFixed(3));
+      }
     }
     if (emergeRef.current) {
       if (!active) {
@@ -369,17 +387,31 @@ export function Scroll3D({
 
   return (
     <Scroll3DContext.Provider value={value}>
-      {/* Solid Hero backdrop strictly BELOW z-[1] shared WebGL canvas; fades out at burst start */}
+      {/* Corridor poster backdrop (no black screen) sitting strictly BELOW z-[1] shared WebGL canvas */}
       {!reduceMotion && (
         <motion.div
           aria-hidden="true"
           data-scene1-backdrop="true"
-          className="pointer-events-none fixed inset-0 z-0 bg-background"
+          className="scene1-poster-layer pointer-events-none fixed inset-0 z-0"
           style={{
             opacity: heroBackdropFade,
             visibility: inView ? "visible" : "hidden",
           }}
-        />
+        >
+          <img
+            src={DEFAULT_SCENE1_CONFIG.corridorPosterUrl}
+            alt=""
+            width={1280}
+            height={720}
+            decoding="async"
+            fetchPriority="high"
+            draggable={false}
+            className="h-full w-full object-cover object-center opacity-100 transition-opacity duration-300"
+            onError={(e) => {
+              e.currentTarget.style.opacity = "0";
+            }}
+          />
+        </motion.div>
       )}
       {/* Single shared fixed WebGL2 canvas host sitting strictly BEHIND DOM 3D tunnel panels (z-10) & hero copy (z-20) */}
       <div
@@ -387,7 +419,7 @@ export function Scroll3D({
         id="gz-shared-webgl-host"
         data-scene1-canvas-host="true"
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[1] h-[100dvh] w-full"
+        className="scene1-canvas-host pointer-events-none fixed inset-0 z-[1] h-[100dvh] w-full"
       />
       {children}
     </Scroll3DContext.Provider>

@@ -10,7 +10,7 @@ html[data-scene1="assembling"] nav[aria-label="Primary navigation"] {
   pointer-events: none !important;
 }
 
-/* Pre-first-paint no-flash gate: only particles are visible while assembling */
+/* Pre-first-paint no-flash gate: DOM hero text & cue wait for logo completion while corridor space stays visible */
 [data-scene1-dom="true"] {
   transition: opacity 400ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -20,10 +20,72 @@ html[data-scene1="assembling"] [data-scene1-dom="true"] {
   pointer-events: none !important;
 }
 
+/* Compressed Hero timeline heights (300dvh desktop, 260dvh mobile) + aligned Scene 2 overlap (revealStart 0.55) */
+html .gz-hero-track {
+  height: 300dvh;
+}
+
+html [data-scene2-section].s2-tunnel-track {
+  margin-top: -190dvh;
+}
+
+@media (max-width: 767px) {
+  html .gz-hero-track {
+    height: 260dvh;
+  }
+  html [data-scene2-section].s2-tunnel-track {
+    margin-top: -172dvh;
+  }
+}
+
+/* Keep Scene 2 DOM wall text hidden until Scene 1 reaches revealStart (0.55), then fade cleanly */
+html[data-hero-before-reveal="true"] [data-scene2-section] .s2-tunnel-world,
+html[data-hero-before-reveal="true"] [data-scene2-section] [data-tunnel-hud] {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+html [data-scene2-section] .s2-tunnel-world {
+  opacity: var(--scene2-dom-opacity, 1);
+}
+
+/* Charcoal + muted corridor fallback base so first paint never shows pure #050505 black */
+.scene1-poster-layer {
+  background-color: #0b0b0e;
+  background-image:
+    radial-gradient(circle at 50% 48%, rgba(138, 79, 255, 0.14) 0%, rgba(16, 16, 20, 0.3) 42%, transparent 72%),
+    radial-gradient(ellipse at 14% 72%, rgba(0, 217, 255, 0.14) 0%, transparent 48%),
+    radial-gradient(ellipse at 86% 68%, rgba(255, 22, 138, 0.12) 0%, transparent 48%),
+    linear-gradient(180deg, #0b0b0e 0%, #101014 55%, #15151a 100%);
+}
+
+/* Smooth 400ms poster -> live WebGL corridor crossfade once frame 1 renders */
+html[data-scene1="assembling"] .scene1-canvas-host {
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+}
+
+html[data-scene1="assembling"][data-scene1-canvas="ready"] .scene1-canvas-host,
+html[data-scene1="ready"] .scene1-canvas-host,
+html:not([data-scene1="assembling"]) .scene1-canvas-host {
+  opacity: 1;
+  transition: opacity 400ms ease-out;
+}
+
+/* Soft contrast scrim strictly behind headline + sub-copy guaranteeing >= 4.5:1 legibility over floor reflections */
+.scene1-copy-scrim {
+  background: radial-gradient(
+    ellipse 86% 78% at 50% 50%,
+    rgba(11, 11, 14, 0.72) 0%,
+    rgba(11, 11, 14, 0.44) 54%,
+    transparent 100%
+  );
+}
+
 /* Faint atmospheric glow behind the next section inside the hand-off layer only */
 .scene1-handoff-glow {
   background:
     radial-gradient(circle at 22% 24%, rgba(255, 22, 138, 0.14) 0%, transparent 48%),
     radial-gradient(circle at 78% 30%, rgba(0, 217, 255, 0.12) 0%, transparent 46%),
-    radial-gradient(circle at 50% 62%, rgba(155, 81, 224, 0.12) 0%, transparent 55%);
+    radial-gradient(circle at 50% 62%, rgba(138, 79, 255, 0.12) 0%, transparent 55%);
 }

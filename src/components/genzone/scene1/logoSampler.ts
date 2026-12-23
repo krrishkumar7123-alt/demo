@@ -21,7 +21,65 @@ interface CachedSamplePayload {
 const SAMPLE_SEED = 0x6e7a31;
 const IDB_NAME = "gz_scene1_samples_v1";
 const IDB_STORE = "samples";
-const CACHE_VER = "v1";
+const CACHE_VER = "v2";
+
+/**
+ * Generates an alpha-transparent cutout data URL from a dark-backed circular logo image
+ * using max-channel luminance/chroma keying (zero dark disc, zero gray halo) for DOM fallbacks.
+ */
+export function buildTransparentLogoDataUrl(image: HTMLImageElement): string | null {
+  try {
+    const w = Math.min(512, Math.max(64, image.naturalWidth || 256));
+    const h = Math.min(512, Math.max(64, image.naturalHeight || 256));
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(image, 0, 0, w, h);
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    const halfW = w * 0.5;
+    const halfH = h * 0.5;
+    const maxR = Math.min(halfW, halfH);
+
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const i = (y * w + x) * 4;
+        const r = d[i]! / 255;
+        const g = d[i + 1]! / 255;
+        const b = d[i + 2]! / 255;
+        const a = d[i + 3]! / 255;
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const signal = Math.max(maxC, lum + (maxC - minC) * 0.22);
+
+        const tKey = Math.max(0, Math.min(1, (signal - 0.08) / 0.2));
+        const key = tKey * tKey * (3 - 2 * tKey);
+        const dist = Math.hypot(x - halfW, y - halfH) / maxR;
+        const rimT = Math.max(0, Math.min(1, (0.975 - dist) / 0.055));
+        const rim = rimT * rimT * (3 - 2 * rimT);
+
+        const outA = a * key * rim;
+        if (outA < 0.015) {
+          d[i + 3] = 0;
+        } else {
+          const dehalo = 1 / Math.max(key, 0.24);
+          d[i] = Math.min(255, Math.round(r * dehalo * 255));
+          d[i + 1] = Math.min(255, Math.round(g * dehalo * 255));
+          d[i + 2] = Math.min(255, Math.round(b * dehalo * 255));
+          d[i + 3] = Math.min(255, Math.round(outA * 255));
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return c.toDataURL("image/png");
+  } catch {
+    return null;
+  }
+}
 
 const sampleCache = new Map<string, SampledLogoResult>();
 const imagePromiseCache = new Map<string, Promise<HTMLImageElement>>();
@@ -219,9 +277,18 @@ function sampleOnMainThread(image: HTMLImageElement, targetCount: number): Omit<
     const g = data[o + 1]! / 255;
     const b = data[o + 2]! / 255;
     const a = data[o + 3]! / 255;
+    const maxC = Math.max(r, g, b);
+    const minC = Math.min(r, g, b);
+    const chroma = maxC - minC;
     const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-    if (a <= 0.2 || lum <= 0.16) continue;
-    totalWeight += Math.pow(lum, 0.85) * a;
+    // Skip black disc interior & low-contrast dark speckles around rim
+    if (a <= 0.28 || maxC <= 0.22 || (lum <= 0.2 && chroma < 0.24)) continue;
+    const px = i % SIZE;
+    const py = (i - px) / SIZE;
+    const rNorm = Math.hypot(px / SIZE - 0.5, py / SIZE - 0.5) * 2;
+    if (rNorm > 0.94 && maxC < 0.48) continue;
+
+    totalWeight += Math.pow(Math.max(lum, chroma * 0.9), 0.85) * a;
     litIndices.push(i);
     weights.push(totalWeight);
   }

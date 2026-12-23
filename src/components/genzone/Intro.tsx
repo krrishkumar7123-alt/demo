@@ -141,15 +141,13 @@ export function Intro({ onDone }: { onDone: () => void }) {
     return null;
   }
 
-  // Don't mount the motion overlay until logo is decoded — zero flash
+  // Never cover the screen with a full solid-black blocker while decoding
   if (!logoReady) {
     return (
       <div
-        className="fixed inset-0 z-[100] flex items-center justify-center bg-background"
+        className="pointer-events-none fixed inset-0 z-[100] flex items-center justify-center bg-[#0b0b0e]/75"
         aria-hidden
-      >
-        {/* Silent black screen while we decode — no text, no glitch */}
-      </div>
+      />
     );
   }
 
@@ -180,7 +178,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
     <AnimatePresence onExitComplete={handleExit}>
       {show && (
         <motion.div
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-background"
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-[#0b0b0e]/92 backdrop-blur-sm"
           exit={{ clipPath: "circle(0% at 50% 50%)", opacity: 0.6 }}
           initial={{ clipPath: "circle(150% at 50% 50%)" }}
           transition={{ duration: 0.9, ease: [0.76, 0, 0.24, 1] }}

@@ -4,7 +4,8 @@ import { useSiteConfig, useText } from "@/lib/config-context";
 import { useGestureShape } from "@/hooks/useGestureShape";
 import { DEFAULT_EASTER_EGG_MESSAGES, EasterEggModal } from "@/components/genzone/EasterEggModal";
 import { useScroll3D } from "@/components/genzone/Scroll3D";
-import { DEFAULT_SCENE1_CONFIG, type Scene1Tier } from "./config";
+import { DEFAULT_SCENE1_CONFIG, SCENE1_HEADLINE_ENABLED, type Scene1Tier } from "./config";
+import { buildTransparentLogoDataUrl, loadCorsImage } from "./logoSampler";
 import type { Scene1EngineHandle } from "./Scene1Canvas";
 import "./scene1.css";
 
@@ -144,9 +145,13 @@ export function Scene1Hero({
   const [assembled, setAssembled] = useState(false);
   const [fallbackMode, setFallbackMode] = useState(false);
   const [logoError, setLogoError] = useState(false);
+  const [cutoutLogoSrc, setCutoutLogoSrc] = useState<string | null>(null);
   const [atRest, setAtRest] = useState(true);
   const [logoPx, setLogoPx] = useState(240);
   const [tier, setTier] = useState<Scene1Tier>("desktop");
+  const posterCaptureMode =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("corridorPoster") === "1";
 
   // Easter egg state
   const [celebrationOpen, setCelebrationOpen] = useState(false);
@@ -189,7 +194,22 @@ export function Scene1Hero({
   const effectiveFallbackImg = !logoError && logoUrl ? logoUrl : DEFAULT_SCENE1_CONFIG.fallbackRasterLogo;
   const showLogoBadge = !!effectiveFallbackImg;
 
-  // Keep initial logoPx matched to engine formula before WebGL finishes loading
+  // Generate alpha-transparent logo cutout for static/reduced-motion fallback so no dark disc shows over the corridor
+  useEffect(() => {
+    if (!fallbackMode || !effectiveFallbackImg) return;
+    let alive = true;
+    void loadCorsImage(effectiveFallbackImg)
+      .then((img) => buildTransparentLogoDataUrl(img))
+      .then((url) => {
+        if (alive && url) setCutoutLogoSrc(url);
+      })
+      .catch(() => {
+        // mix-blend-screen fallback keeps dark disc invisible until resolved
+      });
+    return () => {
+      alive = false;
+    };
+  }, [fallbackMode, effectiveFallbackImg]);
   useEffect(() => {
     const sync = () => setLogoPx(computeLogoPx(window.innerWidth || 1440));
     sync();
@@ -591,6 +611,7 @@ export function Scene1Hero({
 
   // Capture live DOM h1 + subtitle metrics so WebGL text particles match pixel-for-pixel at explosion
   const sendTextSnapshot = useCallback(() => {
+    if (!SCENE1_HEADLINE_ENABLED) return;
     const engine = engineRef.current;
     const root = rootRef.current;
     const h1 = h1Ref.current;
@@ -692,13 +713,25 @@ export function Scene1Hero({
       className="relative h-full min-h-[100dvh] w-full overflow-hidden"
       style={rootVars}
     >
-      {/* Fallback mode (reduced motion or WebGL2 unavailable) owns its local backdrop */}
+      {/* Fallback mode (reduced motion or WebGL2 unavailable) renders corridor poster instead of solid black */}
       {fallbackMode && (
         <div
           aria-hidden="true"
           data-scene1-backdrop="true"
-          className="pointer-events-none absolute inset-0 z-0 bg-background"
-        />
+          className="scene1-poster-layer pointer-events-none absolute inset-0 z-0"
+        >
+          <img
+            src={DEFAULT_SCENE1_CONFIG.corridorPosterUrl}
+            alt=""
+            width={1280}
+            height={720}
+            draggable={false}
+            className="h-full w-full object-cover object-center"
+            onError={(e) => {
+              e.currentTarget.style.opacity = "0";
+            }}
+          />
+        </div>
       )}
 
       {/* Fallback local host only if rendered without Scroll3D's shared fixed host */}
@@ -709,7 +742,7 @@ export function Scene1Hero({
         />
       )}
 
-      {/* Fallback mode (reduced motion or WebGL2 unavailable): crisp circular logo + radial aura */}
+      {/* Fallback mode (reduced motion or WebGL2 unavailable): cutout logo (no dark disc) + soft palette glow */}
       {fallbackMode && (
         <motion.div
           className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center"
@@ -720,10 +753,11 @@ export function Scene1Hero({
             className="absolute h-[min(80vw,40rem)] w-[min(80vw,40rem)] rounded-full"
             style={{
               background:
-                "radial-gradient(closest-side, rgba(255,22,138,0.16) 0%, rgba(0,217,255,0.1) 48%, transparent 100%)",
+                "radial-gradient(closest-side, rgba(255,22,138,0.18) 0%, rgba(0,217,255,0.12) 48%, transparent 100%)",
             }}
           />
           <div
+            data-scene1-fallback-logo-wrap="true"
             className="relative aspect-square overflow-hidden rounded-full select-none"
             style={{
               width: "var(--scene1-logo-px)",
@@ -733,10 +767,11 @@ export function Scene1Hero({
             }}
           >
             <img
-              src={effectiveFallbackImg}
+              data-scene1-fallback-logo="true"
+              src={cutoutLogoSrc ?? effectiveFallbackImg}
               alt="GenZone logo"
               draggable={false}
-              className="h-full w-full rounded-full object-cover select-none"
+              className={`h-full w-full rounded-full object-cover select-none ${cutoutLogoSrc ? "" : "mix-blend-screen"}`}
               onError={() => setLogoError(true)}
             />
           </div>
@@ -747,51 +782,62 @@ export function Scene1Hero({
       <div
         data-scene1-dom="true"
         className="pointer-events-none absolute inset-0 z-10"
-        style={{ opacity: assembled ? 1 : 0 }}
+        style={{ opacity: posterCaptureMode ? 0 : assembled ? 1 : 0 }}
       >
-        <motion.div
-          data-scene1-copy-wrap="true"
-          className="pointer-events-none absolute left-1/2 flex w-[min(92vw,46rem)] -translate-x-1/2 flex-col items-center gap-2.5 px-4 sm:gap-3"
-          style={{
-            top: "calc(50% + var(--scene1-logo-px) * 0.5 + clamp(14px, 2.2vh, 24px))",
-            ...(reduce || fallbackMode ? {} : { opacity: domCopyOpacity }),
-          }}
-        >
-          <h1
-            ref={h1Ref}
-            className="text-center font-display font-black leading-[0.98] tracking-tight text-[clamp(1.25rem,min(4.8vw,3.4vh),2.35rem)] sm:text-[clamp(1.45rem,min(2.9vw,3.6vh),2.4rem)]"
+        {SCENE1_HEADLINE_ENABLED ? (
+          <motion.div
+            data-scene1-copy-wrap="true"
+            className="scene1-copy-scrim pointer-events-none absolute left-1/2 flex w-[min(92vw,46rem)] -translate-x-1/2 flex-col items-center gap-2.5 rounded-3xl px-5 py-3 sm:gap-3"
             style={{
-              overflowWrap: "normal",
-              wordBreak: "keep-all",
-              hyphens: "none",
+              top: "calc(50% + var(--scene1-logo-px) * 0.5 + clamp(14px, 2.2vh, 24px))",
+              ...(reduce || fallbackMode ? {} : { opacity: domCopyOpacity }),
             }}
           >
-            {lines.map((lineText, lineIdx) => {
-              const words = lineText.trim().split(/\s+/).filter(Boolean);
-              const lineColorClass =
-                lineIdx === 1 ? "text-outline" : lineIdx === 2 ? "text-neon pr-[0.06em]" : "";
-              return (
-                <span key={lineIdx} className="block">
-                  {words.map((word, wIdx) => (
-                    <span key={`${lineIdx}-${wIdx}`} className="inline">
-                      <span className={`inline-block whitespace-nowrap ${lineColorClass}`}>
-                        {word}
+            <h1
+              ref={h1Ref}
+              className="text-center font-display font-black leading-[0.98] tracking-tight text-[clamp(1.25rem,min(4.8vw,3.4vh),2.35rem)] sm:text-[clamp(1.45rem,min(2.9vw,3.6vh),2.4rem)]"
+              style={{
+                overflowWrap: "normal",
+                wordBreak: "keep-all",
+                hyphens: "none",
+              }}
+            >
+              {lines.map((lineText, lineIdx) => {
+                const words = lineText.trim().split(/\s+/).filter(Boolean);
+                const lineColorClass =
+                  lineIdx === 1 ? "text-outline" : lineIdx === 2 ? "text-neon pr-[0.06em]" : "";
+                return (
+                  <span key={lineIdx} className="block">
+                    {words.map((word, wIdx) => (
+                      <span key={`${lineIdx}-${wIdx}`} className="inline">
+                        <span className={`inline-block whitespace-nowrap ${lineColorClass}`}>
+                          {word}
+                        </span>
+                        {wIdx < words.length - 1 ? " " : ""}
                       </span>
-                      {wIdx < words.length - 1 ? " " : ""}
-                    </span>
-                  ))}
-                </span>
-              );
-            })}
-          </h1>
+                    ))}
+                  </span>
+                );
+              })}
+            </h1>
 
-          <p
-            ref={subRef}
-            className="max-w-[34rem] text-center text-xs text-muted-foreground sm:text-sm md:text-base"
-          >
-            {subtitle}
-          </p>
-        </motion.div>
+            <p
+              ref={subRef}
+              className="max-w-[34rem] text-center text-xs text-foreground/85 sm:text-sm md:text-base"
+            >
+              {subtitle}
+            </p>
+          </motion.div>
+        ) : (
+          <>
+            <h1 ref={h1Ref} className="sr-only">
+              {lines.join(" ")}
+            </h1>
+            <p ref={subRef} className="sr-only">
+              {subtitle}
+            </p>
+          </>
+        )}
 
         {/* Scroll cue fades right as the visitor begins scrolling */}
         <motion.a
