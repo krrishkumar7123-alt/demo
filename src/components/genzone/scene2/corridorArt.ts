@@ -1110,45 +1110,85 @@ export function createStoneSlabDataUrl(): string {
     return seed / 4294967296;
   };
 
-  ctx.fillStyle = "#221917";
+  // Warm weathered limestone / cast concrete tablet lit softly from above so dark carved letters pop with real depth
+  const base = ctx.createRadialGradient(w * 0.5, h * 0.28, 24, w * 0.5, h * 0.54, w * 0.72);
+  base.addColorStop(0, "#9c8777");
+  base.addColorStop(0.55, "#7e6b5d");
+  base.addColorStop(1, "#4e4037");
+  ctx.fillStyle = base;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle carved stone mineral veining & weathered patches
-  for (let i = 0; i < 65; i += 1) {
+  // Broad mottled mineral patches & damp stone blotches
+  for (let i = 0; i < 85; i += 1) {
     const x = rand() * w;
     const y = rand() * h;
-    const r = 28 + rand() * 84;
+    const r = 24 + rand() * 88;
     const g = ctx.createRadialGradient(x, y, 4, x, y, r);
     const warm = rand() > 0.45;
-    g.addColorStop(0, warm ? "rgba(74,56,48,0.22)" : "rgba(12,10,10,0.28)");
+    g.addColorStop(0, warm ? "rgba(210,188,166,0.16)" : "rgba(38,28,22,0.22)");
     g.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  // Fine mineral grain / chisel specks
-  for (let i = 0; i < 6000; i += 1) {
-    const x = rand() * w;
-    const y = rand() * h;
-    ctx.fillStyle = rand() > 0.52 ? "rgba(220,192,164,0.065)" : "rgba(6,5,5,0.2)";
-    ctx.fillRect(x, y, rand() > 0.8 ? 2.5 : 1.5, 1.5);
+  // Subtle diagonal hand-dressed chisel striations across the tablet face
+  ctx.strokeStyle = "rgba(42,30,24,0.08)";
+  ctx.lineWidth = 1;
+  for (let i = -h; i < w; i += 9) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + h * 0.35 + (rand() - 0.5) * 18, h);
+    ctx.stroke();
   }
 
-  // Faint masonry hairline cracks inside the recessed slab
-  ctx.strokeStyle = "rgba(8,6,6,0.42)";
-  ctx.lineWidth = 1.2;
-  for (let k = 0; k < 5; k += 1) {
+  // Fine sandstone aggregate pits & bright quartz flecks
+  for (let i = 0; i < 9500; i += 1) {
+    const x = rand() * w;
+    const y = rand() * h;
+    const sz = rand() > 0.82 ? 2.4 : 1.3;
+    ctx.fillStyle =
+      rand() > 0.48
+        ? `rgba(255,238,218,${(0.05 + rand() * 0.1).toFixed(3)})`
+        : `rgba(24,16,12,${(0.08 + rand() * 0.18).toFixed(3)})`;
+    ctx.fillRect(x, y, sz, sz * 0.9);
+  }
+
+  // Vertical soot/moisture drip streaks falling from the recessed top brick lintel
+  for (let i = 0; i < 18; i += 1) {
+    const sx = rand() * w;
+    const sw = 6 + rand() * 20;
+    const sh = 40 + rand() * 140;
+    const sg = ctx.createLinearGradient(sx, 0, sx, sh);
+    sg.addColorStop(0, "rgba(18,12,10,0.42)");
+    sg.addColorStop(1, "rgba(18,12,10,0)");
+    ctx.fillStyle = sg;
+    ctx.fillRect(sx, 0, sw, sh);
+  }
+
+  // Crisp weathered hairline fractures
+  ctx.strokeStyle = "rgba(22,15,12,0.44)";
+  ctx.lineWidth = 1.15;
+  for (let k = 0; k < 6; k += 1) {
     let cx = rand() * w;
     let cy = rand() * h;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    for (let s = 0; s < 8; s += 1) {
-      cx += (rand() - 0.5) * 44;
-      cy += (rand() - 0.5) * 32;
+    for (let s = 0; s < 9; s += 1) {
+      cx += (rand() - 0.5) * 42;
+      cy += (rand() - 0.5) * 30;
       ctx.lineTo(cx, cy);
     }
     ctx.stroke();
   }
+
+  // Inner edge darkening so the tablet visually sits recessed inside the brick cavity
+  const edge = ctx.createLinearGradient(0, 0, 0, h);
+  edge.addColorStop(0, "rgba(12,8,6,0.52)");
+  edge.addColorStop(0.16, "rgba(12,8,6,0)");
+  edge.addColorStop(0.88, "rgba(12,8,6,0)");
+  edge.addColorStop(1, "rgba(255,212,168,0.16)");
+  ctx.fillStyle = edge;
+  ctx.fillRect(0, 0, w, h);
 
   return c.toDataURL("image/png");
 }

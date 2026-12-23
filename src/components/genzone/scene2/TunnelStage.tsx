@@ -367,28 +367,29 @@ function TunnelStoneNiche({
           {formatPillarLabel(card, index)}
         </p>
         <h2
-          className="s2-chiselled mt-2 font-display font-black uppercase leading-[1.04] tracking-tight"
+          className="s2-chiselled mt-1.5 font-display font-black uppercase leading-[1.04] tracking-tight"
           style={{ fontSize: `${headingPx}px` }}
         >
           {card.title}
         </h2>
-          {card.teaser && (
+        <div className="s2-carved-rule mt-2 w-full" aria-hidden="true" />
+        {card.teaser && (
           <p
-            className="s2-inlay-teaser mt-2 font-sans font-semibold leading-snug"
+            className="s2-inlay-teaser mt-2.5 font-sans font-semibold leading-snug"
             style={{ fontSize: `${Math.max(12, bodyPx - 1)}px` }}
           >
             {card.teaser}
           </p>
         )}
         <p
-          className="s2-inlay-body mt-2.5 font-sans leading-relaxed"
+          className="s2-inlay-body mt-2 font-sans leading-relaxed"
           style={{ fontSize: `${bodyPx}px` }}
         >
           {card.body}
         </p>
 
         {extraCards.length > 0 && (
-          <div className="mt-4 space-y-3 border-t border-[#d9c2ac]/20 pt-3">
+          <div className="mt-4 space-y-3 border-t border-[#1c120d]/40 pt-3">
             {extraCards.map((extra, eIdx) => (
               <div key={extra.id}>
                 <h3 className="s2-chiselled-eyebrow font-mono text-[12px] font-bold uppercase tracking-[0.18em]">
@@ -405,6 +406,8 @@ function TunnelStoneNiche({
           </div>
         )}
       </div>
+      {/* Static stone grain running straight over the chiselled letters so nothing reads as pasted UI */}
+      <div className="s2-niche-grain" aria-hidden="true" />
     </motion.article>
   );
 }
@@ -553,15 +556,17 @@ function TunnelFallback({
                   <h2 className="s2-chiselled mt-2 font-display text-xl font-black uppercase">
                     {card.title}
                   </h2>
+                  <div className="s2-carved-rule mt-2 w-full" aria-hidden="true" />
                   {card.teaser && (
-                    <p className="s2-inlay-teaser mt-1.5 font-sans text-base font-semibold">
+                    <p className="s2-inlay-teaser mt-2 font-sans text-base font-semibold">
                       {card.teaser}
                     </p>
                   )}
-                  <p className="s2-inlay-body mt-2.5 font-sans text-base leading-relaxed">
+                  <p className="s2-inlay-body mt-2 font-sans text-base leading-relaxed">
                     {card.body}
                   </p>
                 </div>
+                <div className="s2-niche-grain" aria-hidden="true" />
               </article>
             );
           })}
