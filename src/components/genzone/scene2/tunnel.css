@@ -1,0 +1,104 @@
+/* Scene 2 — 3D Tunnel DOM Panels, Entrance Signage, CRT Sequence & Station Dots */
+
+.s2-tunnel-world {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.s2-tunnel-panel {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 18px;
+  border-width: 1.5px;
+  border-style: solid;
+  padding: clamp(20px, 2.6vw, 34px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+/* Spatial color themes matched to the WebGL corridor zones */
+.s2-tunnel-panel--cyan {
+  background: linear-gradient(150deg, rgba(6, 16, 26, 0.92), rgba(4, 10, 18, 0.94));
+  border-color: rgba(0, 217, 255, 0.65);
+  box-shadow:
+    0 0 28px rgba(0, 217, 255, 0.16),
+    inset 0 1px 0 rgba(160, 244, 255, 0.22);
+}
+
+.s2-tunnel-panel--magenta {
+  background: linear-gradient(150deg, rgba(22, 8, 28, 0.92), rgba(11, 5, 16, 0.94));
+  border-color: rgba(235, 62, 198, 0.68);
+  box-shadow:
+    0 0 30px rgba(235, 62, 198, 0.18),
+    inset 0 1px 0 rgba(255, 175, 240, 0.24);
+}
+
+.s2-tunnel-panel--amber {
+  background: linear-gradient(150deg, rgba(28, 15, 8, 0.92), rgba(14, 8, 6, 0.94));
+  border-color: rgba(255, 148, 42, 0.72);
+  box-shadow:
+    0 0 30px rgba(255, 148, 42, 0.2),
+    inset 0 1px 0 rgba(255, 214, 168, 0.24);
+}
+
+.s2-tunnel-panel--retro {
+  background: linear-gradient(150deg, rgba(22, 11, 16, 0.94), rgba(10, 8, 12, 0.96));
+  border-color: rgba(255, 84, 140, 0.7);
+  box-shadow:
+    0 0 32px rgba(255, 84, 140, 0.2),
+    inset 0 1px 0 rgba(255, 198, 155, 0.22);
+}
+
+.s2-tunnel-sign {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 217, 255, 0.48);
+  background: rgba(5, 14, 24, 0.86);
+  box-shadow: 0 0 24px rgba(0, 217, 255, 0.18);
+}
+
+/* Scroll-linked CRT power-on static noise texture (no extra canvas/WebGL pass) */
+.s2-crt-noise {
+  background-image:
+    repeating-radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.28) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(0deg, rgba(0, 217, 255, 0.14) 0 1px, rgba(255, 22, 138, 0.08) 1px 2px, transparent 2px 4px);
+  background-size: 96px 96px, 100% 6px;
+}
+
+.s2-tunnel-tv-slot {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Station indicator rail (subtle side dots inside the tunnel stage) */
+.s2-station-dot[data-active="true"] {
+  background: #00d9ff;
+  box-shadow: 0 0 12px rgba(0, 217, 255, 0.85);
+  transform: scale(1.25);
+}
+
+/* Reduced-motion / no-WebGL stacked progression cards */
+.s2-fallback-card--cyan {
+  background: linear-gradient(145deg, #071019, #05080f);
+  border-color: rgba(0, 217, 255, 0.45);
+}
+.s2-fallback-card--magenta {
+  background: linear-gradient(145deg, #160920, #0b0510);
+  border-color: rgba(235, 62, 198, 0.48);
+}
+.s2-fallback-card--amber {
+  background: linear-gradient(145deg, #1e1107, #100805);
+  border-color: rgba(255, 148, 42, 0.5);
+}
+.s2-fallback-card--retro {
+  background: linear-gradient(145deg, #1b0c12, #0d070c);
+  border-color: rgba(255, 84, 140, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s2-tunnel-world {
+    will-change: auto;
+  }
+}

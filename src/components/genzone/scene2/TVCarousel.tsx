@@ -23,6 +23,8 @@ export interface TVCarouselProps {
   reduceMotion: boolean;
   isPoweredOff?: boolean;
   isUserPaused?: boolean;
+  /** External gate (tunnel p >= 0.96) keeping the testimonial loop paused until camera lands */
+  loopActive?: boolean;
   stepSignal?: TVStepSignal | null;
   onReaderOpenChange?: (open: boolean) => void;
 }
@@ -289,6 +291,7 @@ export function TVCarousel({
   reduceMotion,
   isPoweredOff = false,
   isUserPaused = false,
+  loopActive = true,
   stepSignal = null,
   onReaderOpenChange,
 }: TVCarouselProps) {
@@ -310,9 +313,11 @@ export function TVCarousel({
   const readerOpenRef = useRef(false);
   const poweredOffRef = useRef(false);
   const userPausedRef = useRef(false);
+  const loopActiveRef = useRef(true);
   readerOpenRef.current = readerIndex !== null;
   poweredOffRef.current = isPoweredOff;
   userPausedRef.current = isUserPaused;
+  loopActiveRef.current = loopActive;
 
   const idleOffsetPxRef = useRef(0);
   const stepTargetPxRef = useRef<number | null>(null);
@@ -432,7 +437,8 @@ export function TVCarousel({
           draggingRef.current ||
           readerOpenRef.current ||
           poweredOffRef.current ||
-          userPausedRef.current;
+          userPausedRef.current ||
+          !loopActiveRef.current;
 
         if (stepTargetPxRef.current !== null && !draggingRef.current && !poweredOffRef.current) {
           const diff = stepTargetPxRef.current - idleOffsetPxRef.current;
