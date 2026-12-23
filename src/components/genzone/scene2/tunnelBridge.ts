@@ -15,6 +15,10 @@ export interface TunnelBridgeState {
   yaw: number;
   /** Smoothed camera pitch in CSS deg */
   pitch: number;
+  /** Smoothed camera horizontal dolly toward Left/Right walls */
+  camX: number;
+  /** Smoothed camera vertical offset in CSS px (+up pans to Pillar, -down pans to Panel Message) */
+  camY: number;
   /** Shared viewport & projection metrics (exact match to CSS 3D stage) */
   vw: number;
   vh: number;
@@ -45,6 +49,8 @@ export const tunnelBridge: { state: TunnelBridgeState } = {
     travel: 0,
     yaw: 0,
     pitch: 0,
+    camX: 0,
+    camY: 0,
     vw: typeof window !== "undefined" ? window.innerWidth || 1440 : 1440,
     vh: typeof window !== "undefined" ? window.innerHeight || 900 : 900,
     fovDeg: defaultMetrics.fovDeg,
@@ -69,4 +75,6 @@ export function resetTunnelBridge() {
   tunnelBridge.state.travel = 0;
   tunnelBridge.state.yaw = 0;
   tunnelBridge.state.pitch = 0;
+  tunnelBridge.state.camX = 0;
+  tunnelBridge.state.camY = 0;
 }

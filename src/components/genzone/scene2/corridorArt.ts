@@ -351,10 +351,8 @@ export function createCheckerPosterCanvas(): HTMLCanvasElement {
 
 export function createGlobePosterCanvas(): HTMLCanvasElement {
   const [c, ctx] = makeCanvas(280, 340);
-  ctx.fillStyle = "#151416";
-  ctx.fillRect(0, 0, 280, 340);
-  ctx.strokeStyle = "#dfd5c2";
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(232,226,216,0.78)";
+  ctx.lineWidth = 3.2;
   ctx.beginPath();
   ctx.arc(140, 170, 98, 0, Math.PI * 2);
   ctx.stroke();
@@ -370,7 +368,6 @@ export function createGlobePosterCanvas(): HTMLCanvasElement {
     ctx.lineTo(140 + rw, 170 + ry);
     ctx.stroke();
   }
-  addPaperNoise(ctx, 280, 340, 0.11, false);
   return c;
 }
 
@@ -718,7 +715,8 @@ export function createAvCartCanvas(): HTMLCanvasElement {
 }
 
 /**
- * Tileable weathered industrial concrete & aged dark brick wall albedo map.
+ * Tileable matte dark architectural micro-plaster wall with subtle gallery panel seams
+ * and fine mineral grain (matched to the modern gallery corridor reference).
  */
 export function createBrickConcreteCanvas(): HTMLCanvasElement {
   const size = 512;
@@ -729,80 +727,44 @@ export function createBrickConcreteCanvas(): HTMLCanvasElement {
     return seed / 4294967296;
   };
 
-  // Base aged concrete charcoal-soot mortar coat
-  ctx.fillStyle = "#131011";
+  // Smooth matte obsidian-charcoal plaster base
+  ctx.fillStyle = "#141418";
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle vertical grime / soot washes
-  for (let i = 0; i < 48; i += 1) {
-    const x = rand() * size;
-    const w = 18 + rand() * 58;
-    const g = ctx.createLinearGradient(x, 0, x, size);
-    const warm = rand() > 0.45;
-    g.addColorStop(0, warm ? "rgba(42,32,27,0.34)" : "rgba(8,7,9,0.44)");
-    g.addColorStop(0.5, warm ? "rgba(30,24,22,0.18)" : "rgba(8,8,10,0.32)");
-    g.addColorStop(1, "rgba(10,8,9,0.5)");
-    ctx.fillStyle = g;
-    ctx.fillRect(x, 0, w, size);
+  // Clean wide architectural wall panel reveals
+  for (let x = 0; x < size; x += 256) {
+    ctx.fillStyle = "rgba(6,6,9,0.56)";
+    ctx.fillRect(x, 0, 2, size);
+    ctx.fillStyle = "rgba(255,250,245,0.035)";
+    ctx.fillRect(x + 2, 0, 1.5, size);
   }
 
-  // Running-bond aged dark brick blended with raw concrete plaster patches
-  const rows = 16;
-  const cols = 8;
-  const bh = size / rows;
-  const bw = size / cols;
-  for (let r = 0; r < rows; r += 1) {
-    const offset = r % 2 === 0 ? 0 : bw * 0.5;
-    for (let col = -1; col <= cols; col += 1) {
-      const bx = col * bw + offset;
-      const by = r * bh;
-      const concretePatch =
-        Math.sin((bx / size) * Math.PI * 2 + 1.1) * Math.cos((by / size) * Math.PI * 2 - 0.6);
-      const isExposed = concretePatch < 0.14;
-      const baseR = isExposed ? 36 + Math.floor(rand() * 20) : 34 + Math.floor(rand() * 14);
-      const baseG = isExposed ? 26 + Math.floor(rand() * 12) : 30 + Math.floor(rand() * 12);
-      const baseB = isExposed ? 24 + Math.floor(rand() * 10) : 30 + Math.floor(rand() * 11);
-      ctx.fillStyle = `rgb(${baseR},${baseG},${baseB})`;
-      const pad = isExposed ? 2.6 : 0.8;
-      ctx.fillRect(bx + pad, by + pad, bw - pad * 2, bh - pad * 2);
-
-      if (isExposed) {
-        ctx.fillStyle = "rgba(170,145,125,0.045)";
-        ctx.fillRect(bx + pad, by + pad, bw - pad * 2, 2);
-        ctx.fillStyle = "rgba(4,3,3,0.34)";
-        ctx.fillRect(bx + pad, by + bh - pad - 2, bw - pad * 2, 2);
-      }
-    }
-  }
-
-  // Fine mineral grain, pitting, and hairline concrete cracks
-  for (let i = 0; i < 6500; i += 1) {
+  // Soft cloudy Venetian micro-cement sheen variation
+  for (let i = 0; i < 55; i += 1) {
     const x = rand() * size;
     const y = rand() * size;
-    const s = rand() > 0.85 ? 3 : 1.6;
-    const light = rand() > 0.55;
-    ctx.fillStyle = light ? "rgba(210,190,170,0.07)" : "rgba(8,6,6,0.16)";
-    ctx.fillRect(x, y, s, s);
+    const r = 36 + rand() * 110;
+    const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+    const bright = rand() > 0.5;
+    g.addColorStop(0, bright ? "rgba(56,56,64,0.13)" : "rgba(7,7,10,0.18)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  ctx.strokeStyle = "rgba(8,6,6,0.42)";
-  for (let k = 0; k < 6; k += 1) {
-    let cx = rand() * size;
-    let cy = rand() * size;
-    ctx.lineWidth = 1 + rand() * 1.2;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    for (let s = 0; s < 10; s += 1) {
-      cx += (rand() - 0.5) * 28;
-      cy += 12 + rand() * 24;
-      ctx.lineTo(cx, cy);
-    }
-    ctx.stroke();
+
+  // Crisp ultra-fine gallery wall mineral texture (gives rich matte depth under spotlight cones)
+  for (let i = 0; i < 11000; i += 1) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const s = rand() > 0.85 ? 1.8 : 1.1;
+    ctx.fillStyle = rand() > 0.5 ? "rgba(235,232,226,0.045)" : "rgba(4,4,6,0.14)";
+    ctx.fillRect(x, y, s, s);
   }
   return c;
 }
 
 /**
- * Tileable polished worn industrial concrete floor albedo/roughness variation map.
+ * Tileable polished dark architectural gallery floor ready for luminous doorway & fluid reflections.
  */
 export function createConcreteFloorCanvas(): HTMLCanvasElement {
   const size = 512;
@@ -812,25 +774,24 @@ export function createConcreteFloorCanvas(): HTMLCanvasElement {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  ctx.fillStyle = "#19171a";
+  ctx.fillStyle = "#111115";
   ctx.fillRect(0, 0, size, size);
 
-  // Soft cloudy trowel patches
-  for (let i = 0; i < 90; i += 1) {
+  for (let i = 0; i < 70; i += 1) {
     const x = rand() * size;
     const y = rand() * size;
-    const r = 36 + rand() * 88;
-    const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+    const r = 42 + rand() * 96;
+    const g = ctx.createRadialGradient(x, y, 6, x, y, r);
     const bright = rand() > 0.45;
-    g.addColorStop(0, bright ? "rgba(74,68,72,0.16)" : "rgba(10,9,11,0.22)");
+    g.addColorStop(0, bright ? "rgba(62,60,68,0.14)" : "rgba(6,6,9,0.22)");
     g.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  // Subtle concrete expansion joint lines
-  ctx.strokeStyle = "rgba(6,5,7,0.52)";
-  ctx.lineWidth = 2;
+  // Subtle architectural floor slab joints
+  ctx.strokeStyle = "rgba(4,4,6,0.6)";
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(0, size * 0.5);
   ctx.lineTo(size, size * 0.5);
@@ -838,51 +799,44 @@ export function createConcreteFloorCanvas(): HTMLCanvasElement {
   ctx.lineTo(size * 0.5, size);
   ctx.stroke();
 
-  // Micro scuff specks
-  for (let i = 0; i < 5000; i += 1) {
+  for (let i = 0; i < 4200; i += 1) {
     const x = rand() * size;
     const y = rand() * size;
-    ctx.fillStyle = rand() > 0.5 ? "rgba(220,210,205,0.05)" : "rgba(0,0,0,0.14)";
-    ctx.fillRect(x, y, 2, 1.5);
+    ctx.fillStyle = rand() > 0.5 ? "rgba(230,226,220,0.04)" : "rgba(0,0,0,0.12)";
+    ctx.fillRect(x, y, 1.5, 1.2);
   }
   return c;
 }
 
 /**
- * Tileable dark exposed warehouse ceiling (corrugated steel ribs, dark iron conduits & soot).
+ * Tileable sleek matte-black gallery ceiling with structural beams & overhead spotlight track rails.
  */
 export function createIndustrialCeilingCanvas(): HTMLCanvasElement {
   const size = 512;
   const [c, ctx] = makeCanvas(size, size);
-  ctx.fillStyle = "#100f12";
+  ctx.fillStyle = "#09090c";
   ctx.fillRect(0, 0, size, size);
 
-  // Corrugated steel deck ridges running lengthwise
-  for (let x = 0; x < size; x += 24) {
-    ctx.fillStyle = "#1c1a1e";
-    ctx.fillRect(x, 0, 10, size);
-    ctx.fillStyle = "rgba(255,210,165,0.04)";
-    ctx.fillRect(x, 0, 2, size);
-    ctx.fillStyle = "#08070a";
-    ctx.fillRect(x + 12, 0, 12, size);
+  ctx.fillStyle = "#0f1014";
+  ctx.fillRect(0, 0, size, size);
+  for (let y = 0; y < size; y += 64) {
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.fillRect(0, y, size, 8);
+    ctx.fillStyle = "rgba(255,244,230,0.025)";
+    ctx.fillRect(0, y + 8, size, 2);
   }
 
-  // Heavy longitudinal metal conduit pipes & central ventilation duct
-  const pipes: Array<[number, number, string]> = [
-    [64, 18, "#262328"],
-    [94, 10, "#1f1d21"],
-    [224, 64, "#1a191e"],
-    [396, 16, "#262328"],
-    [426, 22, "#1e1c20"],
-  ];
-  for (const [px, pw, col] of pipes) {
-    const g = ctx.createLinearGradient(px, 0, px + pw, 0);
-    g.addColorStop(0, "#0b0a0d");
-    g.addColorStop(0.35, col);
-    g.addColorStop(0.55, "rgba(180,150,130,0.22)");
-    g.addColorStop(1, "#09080b");
+  for (const [rx, rw] of [
+    [118, 12],
+    [376, 12],
+  ] as const) {
+    const g = ctx.createLinearGradient(rx, 0, rx + rw, 0);
+    g.addColorStop(0, "#050507");
+    g.addColorStop(0.45, "#23232a");
+    g.addColorStop(0.55, "rgba(255,232,205,0.14)");
+    g.addColorStop(1, "#050507");
     ctx.fillStyle = g;
-    ctx.fillRect(px, 0, pw, size);
+    ctx.fillRect(rx, 0, rw, size);
   }
   return c;
 }
@@ -1194,8 +1148,7 @@ export function createStoneSlabDataUrl(): string {
 }
 
 /**
- * Static brick-mortar speckle mask applied over spray-painted graffiti so brick mortar
- * seams and pitted concrete show naturally through the paint without animating any filter.
+ * Subtle matte architectural plaster pore mask (kept light for crisp gallery lettering).
  */
 export function createBrickMortarMaskDataUrl(): string {
   const w = 256;
@@ -1204,32 +1157,566 @@ export function createBrickMortarMaskDataUrl(): string {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, w, h);
 
-  // Darken horizontal & vertical mortar seams so spray paint breaks naturally over bricks
-  ctx.fillStyle = "rgba(0,0,0,0.42)";
-  const rows = 4;
-  const cols = 4;
-  const bh = h / rows;
-  const bw = w / cols;
-  for (let r = 0; r < rows; r += 1) {
-    ctx.fillRect(0, r * bh, w, 3.2);
-    const off = r % 2 === 0 ? 0 : bw * 0.5;
-    for (let col = 0; col <= cols; col += 1) {
-      ctx.fillRect(col * bw + off, r * bh, 3.2, bh);
-    }
-  }
-
-  // Subtle pitting speckle
   let seed = 882211;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  for (let i = 0; i < 1600; i += 1) {
+  for (let i = 0; i < 1200; i += 1) {
     const x = rand() * w;
     const y = rand() * h;
-    ctx.fillStyle = `rgba(0,0,0,${(0.15 + rand() * 0.35).toFixed(2)})`;
-    ctx.fillRect(x, y, 2, 2);
+    ctx.fillStyle = `rgba(0,0,0,${(0.06 + rand() * 0.16).toFixed(2)})`;
+    ctx.fillRect(x, y, 1.8, 1.8);
   }
   return c.toDataURL("image/png");
+}
+
+/** Neon linear tube strip builders (pink, amber, purple vertical, & floor arrow / props from street ref) */
+export function createPinkTubeCanvas(): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(512, 96);
+  const draw = () => {
+    ctx.beginPath();
+    ctx.moveTo(32, 48);
+    ctx.lineTo(480, 48);
+    ctx.stroke();
+  };
+  drawNeonStroke(ctx, draw, "#ff1e8a", "#ff7ec2", "#fff5fb", 11);
+  return c;
+}
+
+export function createAmberTubeCanvas(): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(512, 96);
+  const draw = () => {
+    ctx.beginPath();
+    ctx.moveTo(32, 48);
+    ctx.lineTo(480, 48);
+    ctx.stroke();
+  };
+  drawNeonStroke(ctx, draw, "#ff8c1a", "#ffc76b", "#fffaf0", 10);
+  return c;
+}
+
+export function createPurpleVerticalTubeCanvas(): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(96, 512);
+  const draw = () => {
+    ctx.beginPath();
+    ctx.moveTo(48, 24);
+    ctx.lineTo(48, 488);
+    ctx.stroke();
+  };
+  drawNeonStroke(ctx, draw, "#a838ff", "#d494ff", "#faf0ff", 10);
+  return c;
+}
+
+/** Bold street-art white/black GENZONE wall mural with yellow crown (no typo!) matching photo. */
+export function createGenZoneStreetGraffitiCanvas(): HTMLCanvasElement {
+  const w = 720;
+  const h = 320;
+  const [c, ctx] = makeCanvas(w, h);
+
+  // Dark spray overspray backing cloud
+  const mist = ctx.createRadialGradient(w * 0.5, h * 0.56, 30, w * 0.5, h * 0.56, 330);
+  mist.addColorStop(0, "rgba(8,7,9,0.72)");
+  mist.addColorStop(1, "rgba(8,7,9,0)");
+  ctx.fillStyle = mist;
+  ctx.fillRect(0, 0, w, h);
+
+  // Yellow hand-drawn street crown above GENZONE
+  ctx.save();
+  ctx.translate(455, 68);
+  ctx.rotate(0.08);
+  ctx.strokeStyle = "#f2b629";
+  ctx.fillStyle = "rgba(242,182,41,0.18)";
+  ctx.lineWidth = 7;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(-48, 30);
+  ctx.lineTo(-56, -12);
+  ctx.lineTo(-18, 12);
+  ctx.lineTo(0, -24);
+  ctx.lineTo(18, 12);
+  ctx.lineTo(54, -10);
+  ctx.lineTo(46, 30);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Giant bold hand-painted chalk/white GENZONE with thick black throw-up outline & paint drips
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.62);
+  ctx.rotate(-0.075);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "900 124px 'Oswald', 'Unbounded', 'Impact', sans-serif";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#080708";
+  ctx.lineWidth = 24;
+  ctx.strokeText("GENZONE", 0, 0);
+  ctx.fillStyle = "#e6dfd4";
+  ctx.fillText("GENZONE", 0, 0);
+  // Paint drips beneath letterforms
+  ctx.fillStyle = "#080708";
+  for (const dx of [-220, -110, 15, 130, 235]) {
+    ctx.fillRect(dx, 46, 6, 32);
+  }
+  ctx.fillStyle = "#e6dfd4";
+  for (const dx of [-222, -112, 13, 128, 233]) {
+    ctx.fillRect(dx, 44, 5, 24);
+  }
+  ctx.restore();
+  return c;
+}
+
+/** Distressed painted white directional arrow stencil flat on the concrete floor */
+export function createFloorArrowCanvas(): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(280, 320);
+  ctx.fillStyle = "rgba(224,218,208,0.82)";
+  ctx.beginPath();
+  ctx.moveTo(140, 24);
+  ctx.lineTo(246, 124);
+  ctx.lineTo(176, 124);
+  ctx.lineTo(176, 296);
+  ctx.lineTo(104, 296);
+  ctx.lineTo(104, 124);
+  ctx.lineTo(34, 124);
+  ctx.closePath();
+  ctx.fill();
+  addPaperNoise(ctx, 280, 320, 0.28, false);
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.beginPath();
+  ctx.moveTo(140, 24);
+  ctx.lineTo(246, 124);
+  ctx.lineTo(176, 124);
+  ctx.lineTo(176, 296);
+  ctx.lineTo(104, 296);
+  ctx.lineTo(104, 124);
+  ctx.lineTo(34, 124);
+  ctx.closePath();
+  ctx.fill();
+  ctx.globalCompositeOperation = "source-over";
+  return c;
+}
+
+/** Yellow spray-painted X-eyes smiley tag on left concrete wall */
+export function createXSmileyCanvas(): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(280, 280);
+  const cx = 140;
+  const cy = 140;
+  ctx.fillStyle = "#e0a922";
+  ctx.beginPath();
+  ctx.arc(cx, cy, 114, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = "#141110";
+  ctx.stroke();
+
+  // X-eyes
+  ctx.lineWidth = 11;
+  ctx.lineCap = "round";
+  for (const ex of [96, 184]) {
+    ctx.beginPath();
+    ctx.moveTo(ex - 16, 92);
+    ctx.lineTo(ex + 16, 124);
+    ctx.moveTo(ex + 16, 92);
+    ctx.lineTo(ex - 16, 124);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(cx, 134, 68, 0.2 * Math.PI, 0.8 * Math.PI);
+  ctx.stroke();
+  return c;
+}
+
+/** Leaning worn street skateboard + black milk crate against lower left concrete wall */
+export function createSkateboardCrateCanvas(): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(380, 360);
+  // Leaning deck
+  ctx.save();
+  ctx.translate(104, 184);
+  ctx.rotate(-0.18);
+  ctx.fillStyle = "#2b2421";
+  ctx.beginPath();
+  ctx.roundRect(-42, -162, 84, 324, 40);
+  ctx.fill();
+  ctx.strokeStyle = "#d8b48a";
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  // Sticker / scuff stripes
+  ctx.fillStyle = "#e63975";
+  ctx.fillRect(-26, -60, 52, 22);
+  ctx.fillStyle = "#1be8ff";
+  ctx.fillRect(-22, 18, 44, 16);
+  // Metal trucks & polyurethane wheels
+  ctx.fillStyle = "#8a8e94";
+  ctx.fillRect(-34, -98, 68, 10);
+  ctx.fillRect(-34, 86, 68, 10);
+  ctx.fillStyle = "#dfd7cb";
+  ctx.fillRect(-44, -104, 12, 22);
+  ctx.fillRect(32, -104, 12, 22);
+  ctx.fillRect(-44, 80, 12, 22);
+  ctx.fillRect(32, 80, 12, 22);
+  ctx.restore();
+
+  // Black lattice milk crate beside it
+  ctx.fillStyle = "#131417";
+  ctx.fillRect(190, 228, 164, 126);
+  ctx.strokeStyle = "#2c2e35";
+  ctx.lineWidth = 5;
+  ctx.strokeRect(190, 228, 164, 126);
+  ctx.fillStyle = "#08090b";
+  for (let gx = 208; gx < 340; gx += 32) {
+    for (let gy = 250; gy < 340; gy += 28) {
+      ctx.fillRect(gx, gy, 20, 16);
+    }
+  }
+  return c;
+}
+
+/** Crisp wireframe hand-sketched retro TV graffiti tag (upper right concrete wall) */
+export function createTvSketchCanvas(): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(280, 260);
+  ctx.strokeStyle = "#e6e0d6";
+  ctx.fillStyle = "rgba(12,11,14,0.65)";
+  ctx.lineWidth = 6;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  // Antenna ears
+  ctx.beginPath();
+  ctx.moveTo(118, 52);
+  ctx.lineTo(74, 18);
+  ctx.moveTo(156, 52);
+  ctx.lineTo(202, 16);
+  ctx.stroke();
+  // Box body + rounded CRT bezel
+  ctx.fillRect(34, 52, 212, 164);
+  ctx.strokeRect(34, 52, 212, 164);
+  ctx.strokeRect(52, 70, 146, 128);
+  // Tuning dials
+  ctx.beginPath();
+  ctx.arc(220, 98, 10, 0, Math.PI * 2);
+  ctx.arc(220, 134, 8, 0, Math.PI * 2);
+  ctx.stroke();
+  return c;
+}
+
+/** Glowing small cyan floor monitor sitting on a crate in the foreground right corner */
+export function createMiniFloorCrtCanvas(): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(260, 240);
+  // Blue floor glow
+  const glow = ctx.createRadialGradient(130, 86, 12, 130, 86, 120);
+  glow.addColorStop(0, "rgba(110,232,255,0.48)");
+  glow.addColorStop(1, "rgba(110,232,255,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 260, 220);
+  // Black milk crate base
+  ctx.fillStyle = "#141518";
+  ctx.fillRect(48, 134, 164, 98);
+  ctx.strokeStyle = "#2b2d34";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(48, 134, 164, 98);
+  // CRT chassis + bright white-cyan static screen
+  ctx.fillStyle = "#1c1e24";
+  ctx.fillRect(58, 44, 144, 92);
+  ctx.fillStyle = "#b8f4ff";
+  ctx.fillRect(72, 58, 116, 62);
+  ctx.fillStyle = "rgba(255,255,255,0.42)";
+  for (let y = 62; y < 118; y += 6) {
+    ctx.fillRect(72, y, 116, 2);
+  }
+  return c;
+}
+
+/**
+ * Feathers all 4 edges of an offscreen mural canvas to alpha=0 so quads blend invisibly into concrete walls.
+ */
+function featherCanvasBorders(ctx: CanvasRenderingContext2D, w: number, h: number, padFrac = 0.16) {
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-in";
+  const gx = ctx.createLinearGradient(0, 0, w, 0);
+  gx.addColorStop(0, "rgba(0,0,0,0)");
+  gx.addColorStop(padFrac, "rgba(0,0,0,1)");
+  gx.addColorStop(1 - padFrac, "rgba(0,0,0,1)");
+  gx.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = gx;
+  ctx.fillRect(0, 0, w, h);
+
+  const gy = ctx.createLinearGradient(0, 0, 0, h);
+  gy.addColorStop(0, "rgba(0,0,0,0)");
+  gy.addColorStop(padFrac, "rgba(0,0,0,1)");
+  gy.addColorStop(1 - padFrac * 0.72, "rgba(0,0,0,1)");
+  gy.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = gy;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+/**
+ * Flowing organic fluid-smoke paint waves hugging the bottom and outer perimeter of a matte gallery bay,
+ * leaving a quiet, unobstructed charcoal plaster center behind typography.
+ */
+export function createFluidSwirlMuralCanvas(
+  variant: "gold_cyan_pink" | "pink_cyan_gold" = "gold_cyan_pink",
+): HTMLCanvasElement {
+  const w = 768;
+  const h = 512;
+  const [c, ctx] = makeCanvas(w, h);
+
+  const isFlip = variant === "pink_cyan_gold";
+  const leftRgb = isFlip ? "214,62,138" : "228,142,68";
+  const rightRgb = isFlip ? "228,142,68" : "212,56,136";
+  const midRgb = "36,204,218";
+
+  // Soft perimeter color clouds concentrated along lower & side edges (never muddy across center text)
+  const drawBloom = (cx: number, cy: number, r: number, rgb: string, peak: number) => {
+    const g = ctx.createRadialGradient(cx, cy, r * 0.06, cx, cy, r);
+    g.addColorStop(0, `rgba(${rgb},${peak})`);
+    g.addColorStop(0.55, `rgba(${rgb},${(peak * 0.34).toFixed(2)})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  };
+
+  drawBloom(w * 0.09, h * 0.68, 220, leftRgb, 0.42);
+  drawBloom(w * 0.2, h * 0.9, 210, leftRgb, 0.48);
+  drawBloom(w * 0.5, h * 0.92, 220, midRgb, 0.44);
+  drawBloom(w * 0.84, h * 0.78, 230, rightRgb, 0.44);
+  drawBloom(w * 0.92, h * 0.46, 175, isFlip ? midRgb : "138,62,214", 0.32);
+
+  // Silky feathered contour smoke ribbons strictly along bottom border & outer corners
+  let seed = isFlip ? 4091 : 2029;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  ctx.save();
+  ctx.shadowBlur = 12;
+  for (let i = 0; i < 34; i += 1) {
+    const t = i / 33;
+    const baseY = h * (0.8 + (rand() - 0.3) * 0.24);
+    const amp = 14 + rand() * 32;
+    const phase = rand() * Math.PI * 2;
+    const freq = 0.007 + rand() * 0.007;
+
+    const grad = ctx.createLinearGradient(0, baseY - 40, w, baseY + 40);
+    grad.addColorStop(0, `rgba(${leftRgb},${(0.05 + rand() * 0.08).toFixed(3)})`);
+    grad.addColorStop(0.45, `rgba(${midRgb},${(0.045 + rand() * 0.075).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(${rightRgb},${(0.05 + rand() * 0.08).toFixed(3)})`);
+
+    ctx.strokeStyle = grad;
+    ctx.shadowColor = t < 0.45 ? `rgba(${leftRgb},0.22)` : `rgba(${rightRgb},0.22)`;
+    ctx.lineWidth = 8 + rand() * 18;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    for (let x = -10; x <= w + 10; x += 18) {
+      const edgeLift = Math.pow(Math.abs(x / w - 0.5) * 2, 1.8) * 145;
+      const y = baseY - edgeLift * (0.45 + t * 0.5) + Math.sin(x * freq + phase) * amp;
+      if (x === -10) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  for (const side of [-1, 1] as const) {
+    const rgb = side === -1 ? leftRgb : rightRgb;
+    for (let k = 0; k < 14; k += 1) {
+      const xBase = side === -1 ? 26 + k * 7 : w - 26 - k * 7;
+      ctx.strokeStyle = `rgba(${rgb},${(0.04 + rand() * 0.07).toFixed(3)})`;
+      ctx.shadowColor = `rgba(${rgb},0.2)`;
+      ctx.lineWidth = 8 + rand() * 14;
+      ctx.beginPath();
+      for (let y = h + 10; y >= h * 0.22; y -= 18) {
+        const wave = Math.sin(y * 0.022 + k * 0.55) * (12 + rand() * 16);
+        const pull = (1 - y / h) * 22;
+        const x = xBase + wave + side * -pull * 0.3;
+        if (y === h + 10) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  featherCanvasBorders(ctx, w, h, 0.16);
+  return c;
+}
+
+/**
+ * Architectural feature mural directly matching the left gallery wall reference:
+ * wireframe white globe top-left, sleek horizontal rules, "TURNING TRENDS INTO / GENZONE",
+ * and organic warm-gold / teal-cyan / magenta smoke paint waves around the perimeter.
+ */
+export function createGenZoneGalleryHeroCanvas(): HTMLCanvasElement {
+  const w = 960;
+  const h = 540;
+  const [c, ctx] = makeCanvas(w, h);
+
+  const swirl = createFluidSwirlMuralCanvas("gold_cyan_pink");
+  ctx.drawImage(swirl, 0, 0, w, h);
+
+  // Subtle warm top-center spotlight grazing onto the matte plaster behind typography
+  const spot = ctx.createRadialGradient(w * 0.5, 45, 12, w * 0.5, 160, 320);
+  spot.addColorStop(0, "rgba(255,220,175,0.18)");
+  spot.addColorStop(0.55, "rgba(255,205,155,0.05)");
+  spot.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = spot;
+  ctx.fillRect(0, 0, w, h);
+
+  // Crisp small white wireframe globe in top-left corner
+  ctx.save();
+  ctx.translate(105, 84);
+  ctx.strokeStyle = "rgba(240,236,230,0.88)";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 30, 18, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  for (const rx of [10, 22]) {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, 18, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(-30, 0);
+  ctx.lineTo(30, 0);
+  ctx.moveTo(-24, -10);
+  ctx.lineTo(24, -10);
+  ctx.moveTo(-24, 10);
+  ctx.lineTo(24, 10);
+  ctx.stroke();
+  ctx.restore();
+
+  // Horizontal flanking rules + "TURNING TRENDS INTO" eyebrow
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.strokeStyle = "rgba(232,226,216,0.58)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(205, 206);
+  ctx.lineTo(308, 206);
+  ctx.moveTo(652, 206);
+  ctx.lineTo(755, 206);
+  ctx.stroke();
+
+  ctx.fillStyle = "#e6dfd4";
+  ctx.font = "600 24px 'Space Grotesk', 'Arial', sans-serif";
+  ctx.fillText("TURNING TRENDS INTO", w * 0.5, 206);
+
+  // Wide bold geometric display wordmark "GENZONE"
+  ctx.fillStyle = "#ece6dc";
+  ctx.shadowColor = "rgba(0,0,0,0.65)";
+  ctx.shadowBlur = 18;
+  ctx.font = "900 100px 'Unbounded', 'Arial Black', sans-serif";
+  ctx.fillText("GENZONE", w * 0.5, 294);
+  ctx.restore();
+
+  featherCanvasBorders(ctx, w, h, 0.12);
+  return c;
+}
+
+/**
+ * Right-wall sleek diagonal slate & icy cyan architectural stripes (matched to gallery reference).
+ */
+export function createRightAngledBandsCanvas(): HTMLCanvasElement {
+  const w = 512;
+  const h = 420;
+  const [c, ctx] = makeCanvas(w, h);
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.5);
+  ctx.rotate(0.42);
+  const bands: Array<[number, number, string]> = [
+    [-68, 24, "rgba(74,98,118,0.4)"],
+    [-16, 18, "rgba(130,185,205,0.32)"],
+    [32, 28, "rgba(38,48,58,0.44)"],
+  ];
+  for (const [y, bh, fill] of bands) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(-340, y, 680, bh);
+  }
+  ctx.restore();
+  const glow = ctx.createRadialGradient(w * 0.65, h * 0.78, 20, w * 0.65, h * 0.78, 220);
+  glow.addColorStop(0, "rgba(212,56,136,0.22)");
+  glow.addColorStop(0.55, "rgba(36,204,218,0.14)");
+  glow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+  featherCanvasBorders(ctx, w, h, 0.18);
+  return c;
+}
+
+/**
+ * Matte black ceiling track-spotlight fixture casting a warm directional gallery beam.
+ */
+export function createTrackSpotLightCanvas(): HTMLCanvasElement {
+  const w = 260;
+  const h = 340;
+  const [c, ctx] = makeCanvas(w, h);
+
+  // Soft downward architectural warm cone
+  const cone = ctx.createLinearGradient(w * 0.5, 74, w * 0.5, 336);
+  cone.addColorStop(0, "rgba(255,228,185,0.46)");
+  cone.addColorStop(0.28, "rgba(255,196,132,0.16)");
+  cone.addColorStop(1, "rgba(255,175,110,0)");
+  ctx.fillStyle = cone;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.5 - 16, 74);
+  ctx.lineTo(w * 0.5 + 16, 74);
+  ctx.lineTo(w * 0.5 + 112, 336);
+  ctx.lineTo(w * 0.5 - 112, 336);
+  ctx.closePath();
+  ctx.fill();
+
+  // Ceiling stem & dark cylindrical canister
+  ctx.fillStyle = "#0b0b0e";
+  ctx.fillRect(w * 0.5 - 5, 0, 10, 28);
+  ctx.fillStyle = "#16161c";
+  ctx.beginPath();
+  ctx.roundRect(w * 0.5 - 18, 24, 36, 52, 6);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,232,200,0.14)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Warm cream LED baffle glow at canister mouth
+  const bulb = ctx.createRadialGradient(w * 0.5, 75, 2, w * 0.5, 75, 26);
+  bulb.addColorStop(0, "#fff8ec");
+  bulb.addColorStop(0.42, "rgba(255,212,150,0.85)");
+  bulb.addColorStop(1, "rgba(255,180,100,0)");
+  ctx.fillStyle = bulb;
+  ctx.beginPath();
+  ctx.arc(w * 0.5, 75, 26, 0, Math.PI * 2);
+  ctx.fill();
+  return c;
+}
+
+/**
+ * Iconic glowing warm-amber/cream architectural U-frame doorway arch for the back wall,
+ * with delicate crimson-magenta smoke curl on its inside-right edge framing the Retro TV.
+ */
+export function createPortalDoorwayFrameCanvas(): HTMLCanvasElement {
+  const w = 720;
+  const h = 540;
+  const [c, ctx] = makeCanvas(w, h);
+
+  // Subtle magenta fluid wisp curling inward along right doorway wall (matched to ref!)
+  const wisp = ctx.createRadialGradient(w * 0.78, h * 0.44, 18, w * 0.74, h * 0.46, 210);
+  wisp.addColorStop(0, "rgba(218,52,134,0.44)");
+  wisp.addColorStop(0.55, "rgba(168,42,138,0.18)");
+  wisp.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = wisp;
+  ctx.fillRect(w * 0.42, 40, w * 0.48, h - 60);
+
+  // Crisp glowing U-shaped architectural portal cove (left jamb -> wide header -> right jamb)
+  const drawArch = () => {
+    ctx.beginPath();
+    ctx.moveTo(56, h - 10);
+    ctx.lineTo(56, 26);
+    ctx.lineTo(w - 56, 26);
+    ctx.lineTo(w - 56, h - 10);
+    ctx.stroke();
+  };
+  drawNeonStroke(ctx, drawArch, "#f4a45a", "#ffdfad", "#fffcf5", 8);
+  return c;
 }
 

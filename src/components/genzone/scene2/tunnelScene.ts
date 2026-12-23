@@ -9,31 +9,15 @@ import {
   type Renderer,
 } from "ogl";
 import {
-  createAvCartCanvas,
-  createBenchPropsCanvas,
-  createBoltNeonCanvas,
   createBrickConcreteCanvas,
-  createCassettePosterCanvas,
-  createCheckerPosterCanvas,
   createConcreteFloorCanvas,
-  createCyanStripCanvas,
-  createDavidPosterCanvas,
-  createDreamBigPosterCanvas,
-  createFlyerCollageCanvas,
-  createGenZoneNeonCanvas,
+  createFluidSwirlMuralCanvas,
+  createGenZoneGalleryHeroCanvas,
   createGlobePosterCanvas,
-  createGoodVibesPosterCanvas,
   createIndustrialCeilingCanvas,
-  createIvyCanvas,
-  createJustBeYouPosterCanvas,
-  createPendantLampCanvas,
-  createPersianRugCanvas,
-  createPlayMorePosterCanvas,
-  createRetroVibesNeonCanvas,
-  createSmileyCanvas,
-  createStarNeonCanvas,
-  createTallPlantCanvas,
-  createVinylCanvas,
+  createPortalDoorwayFrameCanvas,
+  createRightAngledBandsCanvas,
+  createTrackSpotLightCanvas,
 } from "./corridorArt";
 import type { TunnelBridgeState } from "./tunnelBridge";
 
@@ -75,7 +59,7 @@ const WALL_VERT = /* glsl */ `
 const WALL_FRAG = /* glsl */ `
   precision highp float;
 
-  uniform sampler2D uBrickTex;
+  uniform sampler2D uWallTex;
   uniform sampler2D uFloorTex;
   uniform sampler2D uCeilTex;
   uniform float uLength;
@@ -96,7 +80,6 @@ const WALL_FRAG = /* glsl */ `
     return fract((p3.x + p3.y) * p3.z);
   }
 
-  // Smooth isotropic light pool in normalized corridor space
   float pool(float d, float d0, float wd, float y, float y0, float wy) {
     float dd = (d - d0) / wd;
     float yy = (y - y0) / wy;
@@ -115,89 +98,82 @@ const WALL_FRAG = /* glsl */ `
     float isFloor = step(2.5, vWallId) * step(vWallId, 3.5);
     float isBack = step(3.5, vWallId);
 
-    // Tileable physical surface textures
-    vec3 brickCol = texture2D(uBrickTex, isBack > 0.5 ? vec2(u * 2.2, vUv.y * 1.4) : vec2(d * 8.5, (ny * 0.5 + 0.5) * 1.6)).rgb;
-    vec3 floorCol = texture2D(uFloorTex, vec2(nx * 1.5, d * 9.0)).rgb;
-    vec3 ceilCol = texture2D(uCeilTex, vec2(nx * 1.4 + 0.5, d * 8.5)).rgb;
+    vec3 wallTex = texture2D(uWallTex, isBack > 0.5 ? vec2(u * 2.0, vUv.y * 1.4) : vec2(d * 8.0, (ny * 0.5 + 0.5) * 1.5)).rgb;
+    vec3 floorTex = texture2D(uFloorTex, vec2(nx * 1.5, d * 9.0)).rgb;
+    vec3 ceilTex = texture2D(uCeilTex, vec2(nx * 1.5 + 0.5, d * 8.5)).rgb;
 
-    vec3 baseCol = brickCol * (isLeft + isRight + isBack) + ceilCol * isCeil + floorCol * isFloor;
+    vec3 baseCol = wallTex * (isLeft + isRight + isBack) + ceilTex * isCeil + floorTex * isFloor;
 
-    // Corner ambient occlusion grounds walls into floor & ceiling
     float edgeDist = min(u, 1.0 - u);
-    float ao = 0.44 + 0.56 * smoothstep(0.0, 0.25, edgeDist);
-    float baseAmbient = mix(0.46, 0.24, isCeil) * ao;
+    float ao = 0.42 + 0.58 * smoothstep(0.0, 0.24, edgeDist);
+    float baseAmbient = mix(0.56, 0.26, isCeil) * ao;
 
-    vec3 PINK = vec3(1.0, 0.12, 0.52);
-    vec3 YELLOW = vec3(1.0, 0.68, 0.16);
-    vec3 CYAN = vec3(0.05, 0.80, 1.0);
-    vec3 AMBER = vec3(1.0, 0.54, 0.18);
-    vec3 CRT_WHITE = vec3(0.76, 0.86, 1.0);
+    vec3 GOLD = vec3(1.0, 0.72, 0.38);
+    vec3 AMBER = vec3(0.92, 0.54, 0.22);
+    vec3 CYAN = vec3(0.12, 0.84, 0.92);
+    vec3 MAGENTA = vec3(0.86, 0.22, 0.56);
 
-    // Warm industrial overhead pendant light pools along corridor
-    float pendantFlicker = 0.96 + 0.04 * sin(uTime * 3.1);
-    float p1 = pool(d, 0.16, 0.10, nx, 0.18, 0.55);
-    float p2 = pool(d, 0.36, 0.11, nx, 0.14, 0.58);
-    float p3 = pool(d, 0.56, 0.11, nx, 0.12, 0.58);
-    float p4 = pool(d, 0.76, 0.12, nx, 0.05, 0.62);
-    float pendants = (p1 + p2 + p3 + p4) * pendantFlicker;
+    // Warm gallery track spotlights spaced evenly along the corridor
+    float p1 = pool(d, 0.14, 0.12, nx, 0.05, 0.58);
+    float p2 = pool(d, 0.35, 0.12, nx, 0.05, 0.58);
+    float p3 = pool(d, 0.55, 0.12, nx, -0.05, 0.58);
+    float p4 = pool(d, 0.76, 0.13, nx, 0.0, 0.62);
+    float lamps = (p1 + p2 + p3 + p4) * (0.98 + 0.02 * sin(uTime * 2.2));
 
-    vec3 light = vec3(0.075, 0.058, 0.056); // moody dark warm-soot fill
-    light += AMBER * pendants * (0.28 + 0.52 * isFloor + 0.18 * (isLeft + isRight));
+    vec3 light = vec3(0.09, 0.085, 0.095);
+    light += GOLD * lamps * (0.28 + 0.38 * isFloor + 0.18 * (isLeft + isRight));
 
-    // Left wall neon washes (GENZONE pink, star yellow, RETRO VIBES cyan, table lamp amber)
-    float lPink = pool(d, 0.165, 0.095, ny, 0.36, 0.42) + 0.55 * pool(d, 0.48, 0.09, ny, 0.34, 0.45);
-    float lYellow = pool(d, 0.225, 0.055, ny, 0.26, 0.32);
-    float lCyan = pool(d, 0.305, 0.065, ny, 0.08, 0.42) + 0.45 * pool(d, 0.62, 0.075, ny, 0.12, 0.42);
-    float lLamp = pool(d, 0.26, 0.065, ny, -0.45, 0.38) + 0.45 * pool(d, 0.58, 0.07, ny, -0.44, 0.36);
+    // Left matte plaster wall: subtle edge glow behind gold/cyan/magenta fluid murals
+    float lGold = pool(d, 0.09, 0.12, ny, -0.2, 0.65);
+    float lCyan = pool(d, 0.34, 0.14, ny, -0.35, 0.6);
+    float lPink = pool(d, 0.68, 0.16, ny, -0.15, 0.65);
+    light += isLeft * (GOLD * lGold * 0.48 + CYAN * lCyan * 0.42 + MAGENTA * lPink * 0.38);
 
-    light += isLeft * (PINK * lPink * 0.92 + YELLOW * lYellow * 0.72 + CYAN * lCyan * 0.68 + AMBER * lLamp * 0.85);
+    // Right wall: crisp cool-cyan slate sheen & deep portal edge warmth
+    float rCyan = pool(d, 0.48, 0.16, ny, 0.0, 0.62);
+    float rPink = pool(d, 0.74, 0.16, ny, -0.1, 0.62);
+    float rGold = pool(d, 0.18, 0.14, ny, -0.2, 0.62);
+    light += isRight * (CYAN * rCyan * 0.44 + MAGENTA * rPink * 0.42 + GOLD * rGold * 0.34);
 
-    // Right wall neon washes (yellow lightning bolt + upper cyan-blue strip + pink bounce)
-    float rBolt = pool(d, 0.215, 0.065, ny, 0.04, 0.36) + 0.5 * pool(d, 0.56, 0.075, ny, 0.06, 0.36);
-    float rStrip = smoothstep(0.08, 0.22, d) * (1.0 - smoothstep(0.76, 0.9, d)) * exp(-pow((ny - 0.52) / 0.34, 2.0));
-    float rPink = pool(d, 0.22, 0.14, ny, -0.18, 0.55) + 0.4 * pool(d, 0.52, 0.14, ny, -0.15, 0.5);
+    // Ceiling subtle track warmth
+    light += isCeil * (GOLD * lamps * 0.34);
 
-    light += isRight * (YELLOW * rBolt * 0.78 + CYAN * rStrip * 0.52 + PINK * rPink * 0.34);
-
-    // Ceiling subtle bounce from upper signs
-    light += isCeil * (
-      PINK * pool(d, 0.165, 0.12, nx, -0.68, 0.48) * 0.5 +
-      CYAN * pool(d, 0.36, 0.22, nx, 0.65, 0.42) * 0.4 +
-      AMBER * pendants * 0.38
-    );
-
-    // Polished concrete floor Fresnel specular reflections (vibrant pink/cyan/amber streaks!)
+    // Mirror-sheen dark architectural floor reflections (warm doorway U-portal + left/right wall fluid reflections)
     if (isFloor > 0.5) {
-      float floorSheen = 0.72 + 0.65 * pow(max(0.0, 1.0 - abs(nx)), 1.4);
-      float fPink = pool(d, 0.18, 0.12, nx, -0.45, 0.46) + 0.55 * pool(d, 0.5, 0.12, nx, -0.42, 0.46);
-      float fCyan = pool(d, 0.34, 0.15, nx, 0.14, 0.42) + 0.55 * pool(d, 0.64, 0.15, nx, 0.36, 0.45);
-      float fAmber = pool(d, 0.26, 0.11, nx, 0.42, 0.42) + 0.55 * pool(d, 0.72, 0.13, nx, 0.28, 0.42);
-      float fCrt = pool(d, 0.88, 0.16, nx, 0.0, 0.36);
-      light += (PINK * fPink * 0.82 + CYAN * fCyan * 0.54 + AMBER * fAmber * 0.72 + CRT_WHITE * fCrt * 0.42) * floorSheen;
+      float floorSheen = 0.78 + 0.72 * pow(max(0.0, 1.0 - abs(nx)), 1.45);
+      // Signature warm-amber vertical cove reflections from doorway portal frame at back
+      float portalLeft = exp(-pow((nx + 0.54) / 0.12, 2.0)) * smoothstep(0.55, 0.98, d);
+      float portalRight = exp(-pow((nx - 0.54) / 0.12, 2.0)) * smoothstep(0.55, 0.98, d);
+      float fPortal = pool(d, 0.91, 0.18, nx, 0.0, 0.56);
+      float fGold = pool(d, 0.12, 0.12, nx, -0.42, 0.44) + pool(d, 0.48, 0.16, nx, 0.0, 0.52);
+      float fCyan = pool(d, 0.28, 0.14, nx, -0.25, 0.46) + pool(d, 0.56, 0.15, nx, 0.42, 0.46);
+      float fPink = pool(d, 0.38, 0.15, nx, 0.35, 0.46) + pool(d, 0.76, 0.15, nx, 0.38, 0.48);
+      light += (
+        GOLD * (fPortal * 0.85 + (portalLeft + portalRight) * 1.15 + fGold * 0.42) +
+        AMBER * fPortal * 0.35 +
+        CYAN * fCyan * 0.46 +
+        MAGENTA * fPink * 0.44
+      ) * floorSheen;
     }
 
-    // Back brick wall behind CRT TV receives cool white static glow + warm side bounce
+    // Back wall framing portal ambient glow + magenta wisp
     if (isBack > 0.5) {
-      float bCrt = exp(-((nx * nx) / 0.32 + (ny * ny) / 0.35));
-      float bPink = exp(-(((nx + 0.7) * (nx + 0.7)) / 0.45 + (ny * ny) / 0.5));
-      float bAmber = exp(-(((nx - 0.7) * (nx - 0.7)) / 0.45 + (ny * ny) / 0.5));
-      light += CRT_WHITE * bCrt * 0.42 + PINK * bPink * 0.26 + AMBER * bAmber * 0.28;
+      float bGold = exp(-((nx * nx) / 0.65 + (ny * ny) / 0.65));
+      float bPink = exp(-(((nx - 0.52) * (nx - 0.52)) / 0.28 + ((ny - 0.12) * (ny - 0.12)) / 0.36));
+      light += GOLD * bGold * 0.46 + MAGENTA * bPink * 0.36;
     }
 
-    vec3 col = baseCol * (baseAmbient + light * 1.65);
-    // Add crisp colored bounce even on very dark brick mortar so neon blooms authentically
-    col += light * (isFloor > 0.5 ? 0.26 : 0.11);
+    vec3 col = baseCol * (baseAmbient + light * 1.55);
+    col += light * (isFloor > 0.5 ? 0.24 : 0.095);
 
-    // Subtle dusty atmospheric haze & 35mm film grain (off on low-end)
-    float haze = smoothstep(0.45, 0.98, d) * 0.22;
-    col = mix(col, vec3(0.11, 0.075, 0.095) + CRT_WHITE * 0.08, haze);
+    float haze = smoothstep(0.55, 1.0, d) * 0.14;
+    col = mix(col, vec3(0.08, 0.075, 0.085) + GOLD * 0.04, haze);
     if (uLowEnd < 0.5) {
-      float g = (hash12(floor(gl_FragCoord.xy * 0.65) + floor(uTime * 16.0)) - 0.5) * 0.035;
+      float g = (hash12(floor(gl_FragCoord.xy * 0.65) + floor(uTime * 10.0)) - 0.5) * 0.024;
       col += g;
     }
 
-    // Smoothly dim hallway as viewer pushes inside the real Retro TV studio landing (0.78 -> 0.93)
-    float approachDim = mix(1.0, 0.16, smoothstep(0.78, 0.94, uProgress));
+    float approachDim = mix(1.0, 0.14, smoothstep(0.82, 0.95, uProgress));
     col *= approachDim;
 
     float a = clamp(uTunnelAlpha, 0.0, 1.0);
@@ -208,7 +184,7 @@ const WALL_FRAG = /* glsl */ `
 const BEAM_VERT = /* glsl */ `
   precision highp float;
 
-  attribute vec3 position; // unit bar across ceiling [-1..1]
+  attribute vec3 position;
   attribute float aInstZ;
 
   uniform mat4 modelViewMatrix;
@@ -244,9 +220,8 @@ const BEAM_FRAG = /* glsl */ `
 
   void main() {
     float rim = smoothstep(0.3, -0.5, vY);
-    vec3 metal = mix(vec3(0.04, 0.038, 0.046), vec3(0.16, 0.11, 0.09), rim);
-    // Warm pink/cyan side reflection hint along underside of girders
-    float approachDim = mix(1.0, 0.12, smoothstep(0.78, 0.93, uProgress));
+    vec3 metal = mix(vec3(0.035, 0.035, 0.044), vec3(0.15, 0.11, 0.13), rim);
+    float approachDim = mix(1.0, 0.12, smoothstep(0.80, 0.93, uProgress));
     float a = clamp(uTunnelAlpha * approachDim, 0.0, 1.0);
     if (a < 0.01) discard;
     gl_FragColor = vec4(metal * a, a);
@@ -256,19 +231,19 @@ const BEAM_FRAG = /* glsl */ `
 const DECAL_VERT = /* glsl */ `
   precision highp float;
 
-  attribute vec3 position; // local quad [-0.5..0.5]
+  attribute vec3 position;
   attribute vec2 uv;
 
   uniform mat4 modelViewMatrix;
   uniform mat4 projectionMatrix;
-  uniform float uWallMode; // 0 left, 1 right, 2 floor rug, 3 back/hanging face (+Z)
+  uniform float uWallMode; // 0 left, 1 right, 2 floor flat, 3 +Z face
   uniform float uHalfW;
   uniform float uHalfH;
   uniform float uLength;
   uniform float uDepthFrac;
-  uniform float uCenterX; // normalized [-1..1] for floor/back/hang
-  uniform float uCenterY; // normalized [-1..1] for wall/back/hang
-  uniform float uSizeW;   // fraction of uHalfH (consistent proportions across viewports!)
+  uniform float uCenterX;
+  uniform float uCenterY;
+  uniform float uSizeW;
   uniform float uSizeH;
   uniform float uInsetPx;
 
@@ -284,18 +259,14 @@ const DECAL_VERT = /* glsl */ `
     vec3 wp;
 
     if (uWallMode < 0.5) {
-      // Left wall (+X normal): u=0 closer (+Z), u=1 farther (-Z) -> text reads L->R!
       float zOff = position.x * -w;
       wp = vec3(-uHalfW + uInsetPx, uCenterY * uHalfH + position.y * h, zBase + zOff);
     } else if (uWallMode < 1.5) {
-      // Right wall (-X normal): u=0 farther (-Z), u=1 closer (+Z) -> text reads L->R!
       float zOff = position.x * w;
       wp = vec3(uHalfW - uInsetPx, uCenterY * uHalfH + position.y * h, zBase + zOff);
     } else if (uWallMode < 2.5) {
-      // Flat floor Persian rug
       wp = vec3(uCenterX * uHalfW + position.x * w, -uHalfH + uInsetPx, zBase - position.y * h);
     } else {
-      // Facing +Z (hanging pendant lamps, distant potted plant, metal AV cart)
       wp = vec3(uCenterX * uHalfW + position.x * w, uCenterY * uHalfH + position.y * h, zBase + uInsetPx);
     }
 
@@ -311,7 +282,7 @@ const DECAL_FRAG = /* glsl */ `
   uniform float uBrightness;
   uniform float uTunnelAlpha;
   uniform float uProgress;
-  uniform float uKeepLate; // 1 for TV cart & distant plant, 0 for corridor props
+  uniform float uKeepLate;
 
   varying vec2 vUv;
   varying float vDepth;
@@ -320,10 +291,10 @@ const DECAL_FRAG = /* glsl */ `
     vec4 tex = texture2D(uTex, vUv);
     if (tex.a < 0.02) discard;
 
-    float dimStart = mix(0.75, 0.84, uKeepLate);
+    float dimStart = mix(0.78, 0.85, uKeepLate);
     float dimFloor = mix(0.14, 0.35, uKeepLate);
     float approachDim = mix(1.0, dimFloor, smoothstep(dimStart, 0.94, uProgress));
-    float farFog = 1.0 - smoothstep(0.92, 1.05, vDepth) * 0.15;
+    float farFog = 1.0 - smoothstep(0.92, 1.05, vDepth) * 0.14;
 
     float gain = mix(uBrightness, uBrightness * 1.18, uEmissive);
     vec3 col = tex.rgb * gain * approachDim * farFog;
@@ -365,10 +336,10 @@ const DUST_VERT = /* glsl */ `
 
     vColor = aColor;
     float twinkle = 0.45 + 0.55 * sin(uTime * 1.9 + aSeed.y * 11.0);
-    float endFade = 1.0 - smoothstep(0.8, 0.96, uProgress) * 0.82;
+    float endFade = 1.0 - smoothstep(0.82, 0.96, uProgress) * 0.82;
     float nearFade = smoothstep(10.0, 150.0, dist);
     float farFade = 1.0 - smoothstep(uLength * 0.6, uLength * 1.02, dist);
-    vAlpha = twinkle * nearFade * farFade * endFade * uTunnelAlpha * 0.58;
+    vAlpha = twinkle * nearFade * farFade * endFade * uTunnelAlpha * 0.22;
     gl_Position = projectionMatrix * mvPos;
   }
 `;
@@ -386,7 +357,6 @@ const DUST_FRAG = /* glsl */ `
     float core = exp(-r * r * 3.6);
     float outA = core * vAlpha;
     if (outA < 0.01) discard;
-    // Pure additive emissive light (alpha = 0 prevents black halos on bright surfaces)
     gl_FragColor = vec4(vColor * outA, 0.0);
   }
 `;
@@ -402,12 +372,8 @@ function mulberry32(seed: number) {
   };
 }
 
-function makeTexture(
-  gl: OGLRenderingContext,
-  canvas: HTMLCanvasElement,
-  repeat = false,
-): Texture {
-  const tex = new Texture(gl, {
+function makeTexture(gl: OGLRenderingContext, canvas: HTMLCanvasElement, repeat = false): Texture {
+  return new Texture(gl, {
     image: canvas,
     wrapS: repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE,
     wrapT: repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE,
@@ -416,21 +382,20 @@ function makeTexture(
     generateMipmaps: true,
     premultiplyAlpha: false,
   });
-  return tex;
 }
 
 function buildCorridorGeometry(gl: OGLRenderingContext) {
-  const segsZ = 18;
+  const segsZ = 20;
   const pos: number[] = [];
   const uvs: number[] = [];
   const wallIds: number[] = [];
   const indices: number[] = [];
 
   const defs: Array<{ id: number; p0: [number, number]; p1: [number, number] }> = [
-    { id: 0, p0: [-1, -1], p1: [-1, 1] }, // left
-    { id: 1, p0: [1, 1], p1: [1, -1] }, // right
-    { id: 2, p0: [-1, 1], p1: [1, 1] }, // ceiling
-    { id: 3, p0: [1, -1], p1: [-1, -1] }, // floor
+    { id: 0, p0: [-1, -1], p1: [-1, 1] },
+    { id: 1, p0: [1, 1], p1: [1, -1] },
+    { id: 2, p0: [-1, 1], p1: [1, 1] },
+    { id: 3, p0: [1, -1], p1: [-1, -1] },
   ];
 
   let vOffset = 0;
@@ -456,7 +421,6 @@ function buildCorridorGeometry(gl: OGLRenderingContext) {
     vOffset += (segsZ + 1) * 2;
   }
 
-  // Far back brick wall (wallId = 4) enclosing the vanishing point behind the TV
   const bo = vOffset;
   pos.push(-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0);
   uvs.push(0, 0, 1, 0, 0, 1, 1, 1);
@@ -472,22 +436,15 @@ function buildCorridorGeometry(gl: OGLRenderingContext) {
 }
 
 function buildCeilingBeamsGeometry(gl: OGLRenderingContext, count: number) {
-  // Simple sturdy 3D girder beam box face across the ceiling (bottom + front + back)
-  // Leave a clean architectural gap around the carved `02 Mission` ceiling slab (d = 0.26..0.46)
   const pos = new Float32Array([
-    // front face facing camera (+Z)
     -1, -1, 1, 1, -1, 1, -1, 1, 1, 1, 1, 1,
-    // bottom underside facing floor (-Y)
     -1, -1, -1, 1, -1, -1, -1, -1, 1, 1, -1, 1,
   ]);
   const idx = new Uint16Array([0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7]);
-  const kept: number[] = [];
+  const instZ = new Float32Array(count);
   for (let i = 0; i < count; i += 1) {
-    const z = (i + 0.6) / (count + 0.5);
-    if (z >= 0.26 && z <= 0.47) continue;
-    kept.push(z);
+    instZ[i] = (i + 0.55) / (count + 0.5);
   }
-  const instZ = new Float32Array(kept);
   return new Geometry(gl, {
     position: { size: 3, data: pos },
     aInstZ: { instanced: 1, size: 1, data: instZ },
@@ -509,10 +466,10 @@ function buildDustGeometry(gl: OGLRenderingContext, count: number) {
   const col = new Float32Array(count * 3);
   const seed = new Float32Array(count * 3);
   const palette: Array<[number, number, number]> = [
-    [1.0, 0.66, 0.28], // warm amber pendant dust
-    [1.0, 0.22, 0.56], // neon pink bloom dust
-    [0.12, 0.85, 1.0], // cyan neon dust
-    [0.98, 0.9, 0.78], // warm studio speck
+    [1.0, 0.2, 0.62],
+    [0.68, 0.28, 1.0],
+    [0.12, 0.85, 1.0],
+    [1.0, 0.68, 0.28],
   ];
   for (let i = 0; i < count; i += 1) {
     pos[i * 3] = rng() * 2 - 1;
@@ -573,48 +530,32 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
     return t;
   };
 
-  // Surface textures (seamless tileable)
-  const brickTex = regTex(createBrickConcreteCanvas(), true);
+  // Matte gallery corridor base textures
+  const wallTex = regTex(createBrickConcreteCanvas(), true);
   const floorTex = regTex(createConcreteFloorCanvas(), true);
   const ceilTex = regTex(createIndustrialCeilingCanvas(), true);
 
-  // Wall signage, wheatpaste posters, vinyl LPs & studio props
-  const rugTex = regTex(createPersianRugCanvas());
-  const genzoneNeonTex = regTex(createGenZoneNeonCanvas());
-  const starNeonTex = regTex(createStarNeonCanvas());
-  const retroNeonTex = regTex(createRetroVibesNeonCanvas());
-  const boltNeonTex = regTex(createBoltNeonCanvas());
-  const cyanStripTex = regTex(createCyanStripCanvas());
-  const dreamBigTex = regTex(createDreamBigPosterCanvas());
-  const goodVibesTex = regTex(createGoodVibesPosterCanvas());
-  const smileyTex = regTex(createSmileyCanvas());
-  const cassetteTex = regTex(createCassettePosterCanvas());
-  const davidTex = regTex(createDavidPosterCanvas());
-  const justBeYouTex = regTex(createJustBeYouPosterCanvas());
-  const playMoreTex = regTex(createPlayMorePosterCanvas());
-  const checkerTex = regTex(createCheckerPosterCanvas());
+  // Gallery architectural murals, fluid edge swirls, diagonal slate bands, track spotlights & back portal
+  const fluidGoldLeftTex = regTex(createFluidSwirlMuralCanvas("gold_cyan_pink"));
+  const fluidPinkRightTex = regTex(createFluidSwirlMuralCanvas("pink_cyan_gold"));
+  const heroGalleryTex = regTex(createGenZoneGalleryHeroCanvas());
+  const rightBandsTex = regTex(createRightAngledBandsCanvas());
   const globeTex = regTex(createGlobePosterCanvas());
-  const flyersTex = regTex(createFlyerCollageCanvas());
-  const vinylTex = regTex(createVinylCanvas());
-  const benchTex = regTex(createBenchPropsCanvas());
-  const ivyTex = regTex(createIvyCanvas());
-  const tallPlantTex = regTex(createTallPlantCanvas());
-  const pendantTex = regTex(createPendantLampCanvas());
-  const avCartTex = regTex(createAvCartCanvas());
+  const spotTex = regTex(createTrackSpotLightCanvas());
+  const portalFrameTex = regTex(createPortalDoorwayFrameCanvas());
 
-  // 1. Industrial Brick/Concrete Corridor Walls + Floor + Ceiling + Far Brick Wall
   const wallGeo = buildCorridorGeometry(gl);
   geometries.push(wallGeo);
   const wallProgram = new Program(gl, {
     vertex: WALL_VERT,
     fragment: WALL_FRAG,
     uniforms: {
-      uBrickTex: { value: brickTex },
+      uWallTex: { value: wallTex },
       uFloorTex: { value: floorTex },
       uCeilTex: { value: ceilTex },
       uHalfW: { value: 640 },
       uHalfH: { value: 380 },
-      uLength: { value: 4200 },
+      uLength: { value: 4600 },
       uZStart: { value: 420 },
       uTime: { value: 0 },
       uTunnelAlpha: { value: 0 },
@@ -632,8 +573,7 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
   wallMesh.renderOrder = 0;
   wallMesh.setParent(scene);
 
-  // 2. Exposed Industrial Ceiling Steel I-Beams
-  const beamGeo = buildCeilingBeamsGeometry(gl, lowEnd ? 10 : 14);
+  const beamGeo = buildCeilingBeamsGeometry(gl, lowEnd ? 8 : 12);
   geometries.push(beamGeo);
   const beamProgram = new Program(gl, {
     vertex: BEAM_VERT,
@@ -641,7 +581,7 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
     uniforms: {
       uHalfW: { value: 640 },
       uHalfH: { value: 380 },
-      uLength: { value: 4200 },
+      uLength: { value: 4600 },
       uTunnelAlpha: { value: 0 },
       uProgress: { value: 0 },
     },
@@ -656,68 +596,44 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
   beamMesh.renderOrder = 1;
   beamMesh.setParent(scene);
 
-  // Shared quad geometry for all wall/floor/hanging decals
   const quadGeo = buildQuadGeometry(gl);
   geometries.push(quadGeo);
 
+  // Clean architectural placement framing each DOM Pillar + Panel Message bay inside perimeter fluid waves
   const props: PropPlacement[] = [
-    // Foreground vintage Persian rug flat on floor (well ahead of 04 Experience floor stone at d ~0.65)
-    {
-      tex: rugTex,
-      wallMode: 2,
-      depthFrac: 0.14,
-      centerX: -0.06,
-      centerY: 0,
-      sizeW: 1.48,
-      sizeH: 1.15,
-      insetPx: 4,
-      emissive: 0,
-      brightness: 0.85,
-      order: 2,
-    },
+    // --- ENTRANCE GALLERY MURAL ACCENTS (Left & Right) ---
+    { tex: globeTex, wallMode: 0, depthFrac: 0.024, centerY: 0.72, sizeW: 0.22, sizeH: 0.26, insetPx: 8, brightness: 0.92, order: 2 },
+    { tex: fluidGoldLeftTex, wallMode: 0, depthFrac: 0.055, centerY: -0.04, sizeW: 1.45, sizeH: 1.9, insetPx: 4, brightness: 0.95, order: 2 },
+    { tex: rightBandsTex, wallMode: 1, depthFrac: 0.06, centerY: -0.1, sizeW: 0.95, sizeH: 1.1, insetPx: 4, brightness: 0.92, order: 2 },
 
-    // --- LEFT WALL: Keep d=0.02..0.11 open for spray-painted tea graffiti & d=0.12..0.30 open for 01 About niche ---
-    { tex: ivyTex, wallMode: 0, depthFrac: 0.055, centerY: 0.72, sizeW: 0.46, sizeH: 0.58, insetPx: 26, brightness: 0.82 },
-    { tex: vinylTex, wallMode: 0, depthFrac: 0.035, centerY: -0.58, sizeW: 0.48, sizeH: 0.48, insetPx: 14, brightness: 0.9 },
-    // Prominent GENZONE neon + yellow star perched cleanly ABOVE the 01 About niche lintel
-    { tex: genzoneNeonTex, wallMode: 0, depthFrac: 0.195, centerY: 0.76, sizeW: 1.12, sizeH: 0.42, insetPx: 22, emissive: 1, brightness: 1.24, order: 4 },
-    { tex: starNeonTex, wallMode: 0, depthFrac: 0.285, centerY: 0.74, sizeW: 0.34, sizeH: 0.34, insetPx: 22, emissive: 1, brightness: 1.22, order: 4 },
-    // Flanking posters & props positioned clearly AFTER 01 About niche (d >= 0.34)
-    { tex: dreamBigTex, wallMode: 0, depthFrac: 0.345, centerY: -0.18, sizeW: 0.58, sizeH: 0.7, insetPx: 10, brightness: 0.86 },
-    { tex: smileyTex, wallMode: 0, depthFrac: 0.355, centerY: 0.38, sizeW: 0.38, sizeH: 0.38, insetPx: 12, brightness: 0.9 },
-    { tex: retroNeonTex, wallMode: 0, depthFrac: 0.395, centerY: 0.24, sizeW: 0.42, sizeH: 0.54, insetPx: 22, emissive: 1, brightness: 1.24, order: 4 },
-    { tex: goodVibesTex, wallMode: 0, depthFrac: 0.44, centerY: 0.08, sizeW: 0.46, sizeH: 0.58, insetPx: 10, brightness: 0.86 },
-    { tex: cassetteTex, wallMode: 0, depthFrac: 0.44, centerY: -0.34, sizeW: 0.5, sizeH: 0.34, insetPx: 12, brightness: 0.88 },
-    { tex: davidTex, wallMode: 0, depthFrac: 0.495, centerY: 0.04, sizeW: 0.56, sizeH: 0.74, insetPx: 11, brightness: 0.9 },
-    { tex: benchTex, wallMode: 0, depthFrac: 0.515, centerY: -0.62, sizeW: 1.48, sizeH: 0.58, insetPx: 30, brightness: 1.0, order: 4 },
-    { tex: ivyTex, wallMode: 0, depthFrac: 0.56, centerY: 0.62, sizeW: 0.5, sizeH: 0.76, insetPx: 24, brightness: 0.72 },
-    { tex: vinylTex, wallMode: 0, depthFrac: 0.61, centerY: 0.16, sizeW: 0.44, sizeH: 0.44, insetPx: 14, brightness: 0.85 },
-    { tex: flyersTex, wallMode: 0, depthFrac: 0.71, centerY: -0.06, sizeW: 0.76, sizeH: 0.96, insetPx: 10, brightness: 0.74 },
+    // --- BAY 1 (LEFT d=0.14): Perimeter fluid swirl framing 01 ABOUT + FACULTY MESSAGE ---
+    { tex: fluidGoldLeftTex, wallMode: 0, depthFrac: 0.14, centerY: -0.02, sizeW: 1.65, sizeH: 1.92, insetPx: 4, brightness: 0.96, order: 2 },
 
-    // --- RIGHT WALL: Keep d=0.03..0.12 open for opposite graffiti & d=0.44..0.64 open for 03 Vision niche ---
-    { tex: cyanStripTex, wallMode: 1, depthFrac: 0.24, centerY: 0.72, sizeW: 1.18, sizeH: 0.2, insetPx: 20, emissive: 1, brightness: 1.18, order: 4 },
-    { tex: checkerTex, wallMode: 1, depthFrac: 0.22, centerY: -0.48, sizeW: 0.48, sizeH: 0.6, insetPx: 10, brightness: 0.86 },
-    { tex: playMoreTex, wallMode: 1, depthFrac: 0.275, centerY: -0.1, sizeW: 0.52, sizeH: 0.72, insetPx: 12, brightness: 0.88 },
-    { tex: globeTex, wallMode: 1, depthFrac: 0.31, centerY: 0.3, sizeW: 0.46, sizeH: 0.56, insetPx: 10, brightness: 0.82 },
-    { tex: justBeYouTex, wallMode: 1, depthFrac: 0.355, centerY: 0.22, sizeW: 0.54, sizeH: 0.74, insetPx: 12, brightness: 0.92 },
-    { tex: boltNeonTex, wallMode: 1, depthFrac: 0.395, centerY: 0.04, sizeW: 0.4, sizeH: 0.56, insetPx: 22, emissive: 1, brightness: 1.24, order: 4 },
-    // Cyan tube strip perched cleanly ABOVE 03 Vision niche
-    { tex: cyanStripTex, wallMode: 1, depthFrac: 0.54, centerY: 0.76, sizeW: 1.22, sizeH: 0.2, insetPx: 20, emissive: 1, brightness: 1.2, order: 4 },
-    { tex: boltNeonTex, wallMode: 1, depthFrac: 0.675, centerY: 0.06, sizeW: 0.4, sizeH: 0.56, insetPx: 22, emissive: 1, brightness: 1.18, order: 4 },
-    { tex: playMoreTex, wallMode: 1, depthFrac: 0.725, centerY: -0.16, sizeW: 0.52, sizeH: 0.72, insetPx: 12, brightness: 0.82 },
-    { tex: checkerTex, wallMode: 1, depthFrac: 0.76, centerY: -0.46, sizeW: 0.5, sizeH: 0.6, insetPx: 10, brightness: 0.78 },
-    { tex: cyanStripTex, wallMode: 1, depthFrac: 0.74, centerY: 0.72, sizeW: 1.12, sizeH: 0.2, insetPx: 20, emissive: 1, brightness: 1.15, order: 4 },
-    { tex: flyersTex, wallMode: 1, depthFrac: 0.82, centerY: -0.04, sizeW: 0.72, sizeH: 0.92, insetPx: 10, brightness: 0.74 },
+    // --- GALLERY HERO MURAL BETWEEN BAY 1 & BAY 2 (compact so it never touches Bay 2 "OUR MISSION") ---
+    { tex: heroGalleryTex, wallMode: 0, depthFrac: 0.242, centerY: 0.0, sizeW: 0.94, sizeH: 1.06, insetPx: 6, brightness: 1.0, order: 2 },
 
-    // --- CEILING: Hanging industrial amber pendant lamps (none crossing 02 Mission ceiling slab at d=0.26..0.46!) ---
-    { tex: pendantTex, wallMode: 3, depthFrac: 0.14, centerX: 0.22, centerY: 0.58, sizeW: 0.54, sizeH: 0.76, insetPx: 0, emissive: 1, brightness: 1.12, order: 4 },
-    { tex: pendantTex, wallMode: 3, depthFrac: 0.495, centerX: 0.12, centerY: 0.58, sizeW: 0.52, sizeH: 0.74, insetPx: 0, emissive: 1, brightness: 1.1, order: 4 },
-    { tex: pendantTex, wallMode: 3, depthFrac: 0.635, centerX: -0.12, centerY: 0.58, sizeW: 0.5, sizeH: 0.72, insetPx: 0, emissive: 1, brightness: 1.04, order: 4 },
-    { tex: pendantTex, wallMode: 3, depthFrac: 0.8, centerX: 0.1, centerY: 0.58, sizeW: 0.48, sizeH: 0.7, insetPx: 0, emissive: 1, brightness: 0.96, order: 4 },
+    // --- BAY 2 (LEFT d=0.325): Perimeter fluid swirl framing 02 MISSION + PRESIDENT MESSAGE ---
+    { tex: fluidPinkRightTex, wallMode: 0, depthFrac: 0.325, centerY: -0.02, sizeW: 1.65, sizeH: 1.92, insetPx: 4, brightness: 0.96, order: 2 },
 
-    // --- FAR END: Tall indoor potted plant next to the TV & dark metal AV cart beneath TV ---
-    { tex: tallPlantTex, wallMode: 3, depthFrac: 0.985, centerX: -0.44, centerY: -0.34, sizeW: 0.68, sizeH: 1.24, insetPx: 20, brightness: 0.85, keepLate: 1, order: 4 },
-    { tex: avCartTex, wallMode: 3, depthFrac: 0.99, centerX: 0, centerY: -0.58, sizeW: 1.18, sizeH: 0.5, insetPx: 14, brightness: 0.95, keepLate: 1, order: 4 },
+    // --- LEFT WALL FAR TRANSITION (diagonal subtle fluid waves leading to portal) ---
+    { tex: fluidGoldLeftTex, wallMode: 0, depthFrac: 0.56, centerY: -0.08, sizeW: 1.75, sizeH: 1.86, insetPx: 4, brightness: 0.84, order: 2 },
+    { tex: fluidPinkRightTex, wallMode: 0, depthFrac: 0.80, centerY: -0.1, sizeW: 1.65, sizeH: 1.82, insetPx: 4, brightness: 0.78, order: 2 },
+
+    // --- RIGHT WALL SLATE BANDS & BAY 3 / BAY 4 FLUID FRAMES ---
+    { tex: rightBandsTex, wallMode: 1, depthFrac: 0.26, centerY: 0.0, sizeW: 1.15, sizeH: 1.25, insetPx: 4, brightness: 0.9, order: 2 },
+    { tex: globeTex, wallMode: 1, depthFrac: 0.39, centerY: 0.72, sizeW: 0.2, sizeH: 0.24, insetPx: 8, brightness: 0.88, order: 2 },
+    { tex: fluidPinkRightTex, wallMode: 1, depthFrac: 0.505, centerY: -0.02, sizeW: 1.65, sizeH: 1.92, insetPx: 4, brightness: 0.96, order: 2 },
+    { tex: fluidGoldLeftTex, wallMode: 1, depthFrac: 0.655, centerY: -0.02, sizeW: 1.65, sizeH: 1.92, insetPx: 4, brightness: 0.96, order: 2 },
+    { tex: rightBandsTex, wallMode: 1, depthFrac: 0.84, centerY: -0.06, sizeW: 1.15, sizeH: 1.3, insetPx: 4, brightness: 0.88, keepLate: 1, order: 2 },
+
+    // --- CEILING TRACK SPOTLIGHTS ---
+    { tex: spotTex, wallMode: 3, depthFrac: 0.14, centerX: -0.18, centerY: 0.56, sizeW: 0.42, sizeH: 0.7, insetPx: 0, emissive: 1, brightness: 1.05, order: 4 },
+    { tex: spotTex, wallMode: 3, depthFrac: 0.34, centerX: 0.2, centerY: 0.56, sizeW: 0.42, sizeH: 0.7, insetPx: 0, emissive: 1, brightness: 1.02, order: 4 },
+    { tex: spotTex, wallMode: 3, depthFrac: 0.54, centerX: -0.12, centerY: 0.56, sizeW: 0.4, sizeH: 0.68, insetPx: 0, emissive: 1, brightness: 0.98, order: 4 },
+    { tex: spotTex, wallMode: 3, depthFrac: 0.74, centerX: 0.16, centerY: 0.56, sizeW: 0.4, sizeH: 0.68, insetPx: 0, emissive: 1, brightness: 0.92, order: 4 },
+
+    // --- SIGNATURE FAR END WARM-GOLD ARCHITECTURAL DOORWAY PORTAL FRAME ---
+    { tex: portalFrameTex, wallMode: 3, depthFrac: 0.985, centerX: 0, centerY: -0.02, sizeW: 1.78, sizeH: 1.88, insetPx: 14, emissive: 1, brightness: 1.18, keepLate: 1, order: 3 },
   ];
 
   const decalPrograms: Program[] = [];
@@ -730,7 +646,7 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
         uWallMode: { value: prop.wallMode },
         uHalfW: { value: 640 },
         uHalfH: { value: 380 },
-        uLength: { value: 4200 },
+        uLength: { value: 4600 },
         uDepthFrac: { value: prop.depthFrac },
         uCenterX: { value: prop.centerX ?? 0 },
         uCenterY: { value: prop.centerY },
@@ -756,8 +672,7 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
     mesh.setParent(scene);
   }
 
-  // 4. Floating neon/amber dust motes catching corridor light beams
-  const dustCount = lowEnd ? 240 : 480;
+  const dustCount = lowEnd ? 220 : 440;
   const dustGeo = buildDustGeometry(gl, dustCount);
   geometries.push(dustGeo);
   const dustProgram = new Program(gl, {
@@ -766,7 +681,7 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
     uniforms: {
       uHalfW: { value: 640 },
       uHalfH: { value: 380 },
-      uLength: { value: 4200 },
+      uLength: { value: 4600 },
       uTime: { value: 0 },
       uDpr: { value: 1 },
       uTunnelAlpha: { value: 0 },
@@ -792,7 +707,7 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
       const vw = Math.max(1, state.vw);
       const vh = Math.max(1, state.vh);
       const aspect = vw / vh;
-      const fov = 2 * Math.atan(vh / 2 / Math.max(1, state.P)) * (180 / Math.PI);
+      const fov = state.fovDeg;
       const far = state.L + state.P + 4000;
 
       if (Math.abs(fov - lastFov) > 0.01 || Math.abs(aspect - lastAspect) > 0.001 || Math.abs(far - lastFar) > 10) {
@@ -803,8 +718,8 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
       }
 
       // Exact camera match with CSS DOM transform:
-      // translateZ(P) rotateX(pitch) rotateY(yaw) translateZ(-P) translateZ(travel)
-      camera.position.set(0, 0, state.P - state.travel);
+      // perspective(P) -> translateZ(P) rotateX(pitch) rotateY(yaw) translate3d(-camX, camY, -P + travel)
+      camera.position.set(state.camX, state.camY, state.P - state.travel);
       camera.rotation.set(state.pitch * DEG2RAD, -state.yaw * DEG2RAD, 0);
 
       wallProgram.uniforms["uHalfW"]!.value = state.roomHalfW;
