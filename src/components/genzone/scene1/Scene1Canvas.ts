@@ -1239,6 +1239,7 @@ export async function mountScene1Engine(
     if (!heroActive && !tunnelActive) {
       if (!clearedAfterFade) {
         clearedAfterFade = true;
+        gl.depthMask(true);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       }
       if (canvas.style.visibility !== "hidden") canvas.style.visibility = "hidden";
@@ -1419,7 +1420,9 @@ export async function mountScene1Engine(
     }
     }
 
-    // Single shared WebGL2 frame: draw Tunnel BEHIND first, clear depth, then draw Hero particles ON TOP
+    // Single shared WebGL2 frame: always re-enable depthMask before clearing so depthWrite:false passes
+    // (particles/dust/post) never turn gl.clear(DEPTH_BUFFER_BIT) into a no-op!
+    gl.depthMask(true);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (tunnelActive) {
       const tunnelIn = tb.p > 0.002 ? 1 : smoothstep(cfg.timeline.explodeStart - 0.01, cfg.timeline.explodeStart + 0.09, smoothProgress);
@@ -1428,6 +1431,7 @@ export async function mountScene1Engine(
       const dpr = Math.min(window.devicePixelRatio || 1, cfg.tiers[tier].maxDpr);
       tunnel.render(renderer, tb, tSec, tunnelAlpha, dpr);
       if (heroActive) {
+        gl.depthMask(true);
         gl.clear(gl.DEPTH_BUFFER_BIT);
       }
     }

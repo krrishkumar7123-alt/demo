@@ -9,7 +9,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useSiteConfig } from "@/lib/config-context";
 import { sortVisibleVoices, type AboutVoiceMessage } from "@/content/aboutVoices";
-import { DEFAULT_SCENE1_CONFIG } from "@/components/genzone/scene1/config";
 import {
   DEFAULT_SCENE2_CARDS,
   DEFAULT_SCENE2_PROFILE,
@@ -24,11 +23,15 @@ import { RetroTVStage } from "./RetroTVStage";
 import { TVCarousel, type TVStepSignal } from "./TVCarousel";
 import {
   CRT_BEATS,
+  KEYS,
   PILLAR_PLACEMENTS,
+  PITCH,
   SIGNAGE_FRACS,
   STATION,
-  TUNNEL_VH,
+  TRAVEL,
+  YAW,
   getTunnelMetrics,
+  interpolateKeyframes,
   type PillarPlacement,
   type TunnelStationKey,
 } from "./timeline";
@@ -38,7 +41,7 @@ import "./scene2.css";
 import "./tunnel.css";
 
 const DEFAULT_TV_STAGE_HEADING = "Broadcasting panel messages";
-const STATION_ORDER: readonly Array<{ key: TunnelStationKey; label: string; short: string }> = [
+const STATION_ORDER: ReadonlyArray<{ key: TunnelStationKey; label: string; short: string }> = [
   { key: "about", label: "01 About", short: "01" },
   { key: "mission", label: "02 Mission", short: "02" },
   { key: "vision", label: "03 Vision", short: "03" },
@@ -57,7 +60,7 @@ function checkWebGL2Support(): boolean {
 }
 
 function formatPillarLabel(card: Scene2InfoCard, idx: number): string {
-  const num = card.card_number?.trim() || String(idx + 1).padStart(2, "0");
+  const num = card.number?.trim() || String(idx + 1).padStart(2, "0");
   return `${num} // ${card.title}`;
 }
 
@@ -98,7 +101,7 @@ function TunnelSignageLine({
         transform: `translate3d(-50%, -50%, ${zPos}px) translate3d(${xOffset}px, ${yOffset}px, 0)`,
       }}
     >
-      <p className="font-mono text-[13px] font-semibold tracking-[0.06em] text-cyan sm:text-[15px]">
+      <p className="font-mono text-[13px] font-semibold tracking-[0.06em] text-white sm:text-[15px]">
         {text}
       </p>
     </motion.div>
@@ -144,24 +147,24 @@ function TunnelPillarPanel({
     setInteractive((prev) => (prev === inside ? prev : inside));
   });
 
-  // Panel sits slightly ahead of the camera eye at dwell so perspective scale ~0.83–0.90 (body copy >= 16px on screen!)
-  const readOffset = portrait ? 160 : 190;
+  // Panel sits slightly ahead of the camera eye at dwell so perspective scale keeps body copy >= 16px on screen
+  const readOffset = portrait ? 210 : 190;
   const zPos = -(placement.travelFrac * L + readOffset);
 
   let x = 0;
   let y = 0;
   let rot = "";
   if (placement.wall === "left") {
-    x = portrait ? -roomHalfW * 0.08 : -roomHalfW * 0.34;
+    x = portrait ? 0 : -roomHalfW * 0.34;
     rot = `rotateY(${panelTiltDeg}deg)`;
   } else if (placement.wall === "right") {
-    x = portrait ? roomHalfW * 0.08 : roomHalfW * 0.34;
+    x = portrait ? 0 : roomHalfW * 0.34;
     rot = `rotateY(${-panelTiltDeg}deg)`;
   } else if (placement.wall === "ceiling") {
-    y = portrait ? -roomHalfH * 0.14 : -roomHalfH * 0.28;
+    y = portrait ? -roomHalfH * 0.06 : -roomHalfH * 0.4;
     rot = `rotateX(${-panelTiltDeg}deg)`;
   } else {
-    y = portrait ? roomHalfH * 0.14 : roomHalfH * 0.26;
+    y = portrait ? roomHalfH * 0.06 : roomHalfH * 0.34;
     rot = `rotateX(${panelTiltDeg}deg)`;
   }
 
@@ -169,7 +172,7 @@ function TunnelPillarPanel({
     <motion.article
       data-tunnel-pillar={placement.key}
       className={`s2-tunnel-panel s2-tunnel-panel--${placement.accent} absolute left-1/2 top-1/2 max-h-[68svh] select-text ${
-        portrait ? "w-[min(86vw,340px)]" : "w-[min(54vw,540px)]"
+        portrait ? "w-[min(82vw,440px)]" : "w-[min(54vw,540px)]"
       }`}
       style={{
         opacity,
@@ -490,26 +493,20 @@ export function TunnelStage() {
   const metrics = useMemo(() => getTunnelMetrics(viewport.vw, viewport.vh), [viewport.vw, viewport.vh]);
   const isFallback = clientReady && (reduce || !webglOk);
 
-  // Exact hero overlap so tunnel p=0 begins right when hero burst starts (heroProgress = 0.36)
-  const heroTrackVh = metrics.portrait
-    ? DEFAULT_SCENE1_CONFIG.wrapperHeightVh.mobile
-    : DEFAULT_SCENE1_CONFIG.wrapperHeightVh.desktop;
-  const burstStartVh = DEFAULT_SCENE1_CONFIG.timeline.explodeStart * (heroTrackVh - 100);
-  const overlapVh = Number((heroTrackVh - burstStartVh).toFixed(2));
-  const tunnelVh = metrics.portrait ? TUNNEL_VH.mobile : TUNNEL_VH.desktop;
-
   const { p, travel, yaw, pitch } = useTunnelCamera(sectionRef, metrics.L);
 
-  // Single camera DOM transform (exact match to tunnelScene.ts WebGL camera)
-  const worldTransform = useTransform(
-    [travel, yaw, pitch],
-    ([z, y, x]: number[]) =>
-      `translateZ(${metrics.P.toFixed(1)}px) rotateX(${(x ?? 0).toFixed(3)}deg) rotateY(${(y ?? 0).toFixed(3)}deg) translateZ(${(-metrics.P).toFixed(1)}px) translateZ(${(z ?? 0).toFixed(1)}px)`,
-  );
+  // Single camera DOM transform derived atomically from `p` (exact match to tunnelScene.ts WebGL camera)
+  const worldTransform = useTransform(p, (latest) => {
+    const z = interpolateKeyframes(latest, KEYS, TRAVEL) * metrics.L;
+    const y = interpolateKeyframes(latest, KEYS, YAW) * metrics.yawScale;
+    const x = interpolateKeyframes(latest, KEYS, PITCH) * metrics.pitchScale;
+    return `translateZ(${metrics.P.toFixed(1)}px) rotateX(${x.toFixed(3)}deg) rotateY(${y.toFixed(3)}deg) translateZ(${(-metrics.P).toFixed(1)}px) translateZ(${z.toFixed(1)}px)`;
+  });
 
   // Studio backdrop behind the real TV fades in smoothly as walls ahead dim (0.78 -> 0.93)
   const studioBackdropOpacity = useTransform(p, [0.78, 0.93], [0, 1]);
-  const stampOpacity = useTransform(p, [0, 0.03, 0.09], [0, 0.9, 0]);
+  const stampOpacity = useTransform(p, [0.02, 0.05, 0.1], [0, 0.9, 0]);
+  const tvAnchorOpacity = useTransform(p, [0, 0.08, 0.3], [0, 0.45, 1]);
   const tvHeadingOpacity = useTransform(p, [0.84, 0.94], [0, 1]);
   const tvHintOpacity = useTransform(p, [0.92, 0.97], [0, 1]);
   const hudOpacity = useTransform(p, [0.06, 0.14, 0.92, 0.98], [0, 0.92, 0.92, 0.55]);
@@ -529,11 +526,13 @@ export function TunnelStage() {
     tb.L = metrics.L;
     tb.roomHalfW = metrics.roomHalfW;
     tb.roomHalfH = metrics.roomHalfH;
+    tb.yaw = yaw.get() * metrics.yawScale;
+    tb.pitch = pitch.get() * metrics.pitchScale;
 
     return () => {
       resetTunnelBridge();
     };
-  }, [isFallback, metrics, viewport.vw, viewport.vh]);
+  }, [isFallback, metrics, viewport.vw, viewport.vh, yaw, pitch]);
 
   // Pause WebGL tunnel pass cleanly whenever section scrolls off-screen
   useEffect(() => {
@@ -555,14 +554,16 @@ export function TunnelStage() {
     const tb = tunnelBridge.state;
     tb.p = latest;
     tb.travel = travel.get();
-    tb.yaw = yaw.get();
-    tb.pitch = pitch.get();
+    tb.yaw = yaw.get() * metrics.yawScale;
+    tb.pitch = pitch.get() * metrics.pitchScale;
     tb.active = latest > 0.002;
 
     if (sectionRef.current) {
       const nextAct = latest >= 0.08 ? "true" : "false";
       if (sectionRef.current.dataset["emergeActive"] !== nextAct) {
         sectionRef.current.dataset["emergeActive"] = nextAct;
+        // Let unmodified Nav.tsx scroll-spy re-evaluate immediately when crossing 0.08
+        window.dispatchEvent(new Event("scroll"));
       }
     }
 
@@ -637,11 +638,7 @@ export function TunnelStage() {
       data-scene2-mode="tunnel"
       data-scroll3d-emerge="true"
       data-emerge-active="false"
-      className="relative z-10 w-full scroll-mt-0"
-      style={{
-        height: `${tunnelVh}svh`,
-        marginTop: `-${overlapVh}dvh`,
-      }}
+      className="s2-tunnel-track relative z-10 w-full scroll-mt-0"
     >
       {/* Screen-reader & DOM reading order fallback (always real HTML in exact sequence) */}
       <div className="sr-only">
@@ -690,7 +687,7 @@ export function TunnelStage() {
             className="pointer-events-none absolute left-1/2 top-1/2 text-center"
             style={{
               opacity: stampOpacity,
-              transform: `translate3d(-50%, -50%, ${-(0.025 * metrics.L + 360)}px)`,
+              transform: `translate3d(-50%, -50%, ${-(0.025 * metrics.L + 360)}px) translate3d(0, -240px, 0)`,
             }}
           >
             <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-cyan/85">
@@ -734,10 +731,11 @@ export function TunnelStage() {
           })}
 
           {/* REAL Retro TV mounted at exact depth -L (renders at scale 1.000 at travel = L!) */}
-          <div
+          <motion.div
             data-tunnel-tv-anchor="true"
             className="s2-tunnel-tv-slot absolute left-1/2 top-1/2 flex w-full max-w-5xl flex-col items-center px-1 pt-[72px] pb-4 sm:px-6 sm:pt-[76px]"
             style={{
+              opacity: tvAnchorOpacity,
               pointerEvents: tvInteractive ? "auto" : "none",
               transform: `translate3d(-50%, -50%, ${-metrics.L}px)`,
             }}
@@ -788,7 +786,7 @@ export function TunnelStage() {
                     ? "Paused · Use arrows or play dial"
                     : "Drag · Click Read"}
             </motion.p>
-          </div>
+          </motion.div>
         </motion.div>
 
         {/* Subtle side station dots locked inside the sticky tunnel viewport */}

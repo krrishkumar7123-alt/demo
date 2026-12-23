@@ -1,5 +1,25 @@
 /* Scene 2 — 3D Tunnel DOM Panels, Entrance Signage, CRT Sequence & Station Dots */
 
+/* SSR-safe track heights & hero burst overlaps synced with Scroll3D (420/340dvh, explodeStart 0.36) and TUNNEL_VH (700/560svh) */
+.s2-tunnel-track {
+  height: 700svh;
+  margin-top: -304.8dvh;
+}
+
+@media (max-width: 767px) {
+  .s2-tunnel-track {
+    height: 560svh;
+    margin-top: -253.6dvh;
+  }
+}
+
+@media (min-width: 768px) and (max-aspect-ratio: 100/105) {
+  .s2-tunnel-track {
+    height: 560svh;
+    margin-top: -304.8dvh;
+  }
+}
+
 .s2-tunnel-world {
   transform-style: preserve-3d;
   will-change: transform;

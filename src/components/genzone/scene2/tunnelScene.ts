@@ -156,7 +156,8 @@ const RIB_VERT = /* glsl */ `
     vDepth = aInstZ;
     vEdge = aThickness;
     float z = -aInstZ * uLength;
-    vec3 wp = vec3(position.x * uHalfW, position.y * uHalfH, z + position.z * 16.0);
+    // Inset slightly inside wall surface (0.988) so ribs physically protrude and never z-fight walls
+    vec3 wp = vec3(position.x * (uHalfW * 0.988), position.y * (uHalfH * 0.988), z + position.z * 16.0);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(wp, 1.0);
   }
 `;
@@ -213,7 +214,7 @@ const CRT_FRAME_VERT = /* glsl */ `
     float w = 155.0 * aInst.w;
     float h = 112.0 * aInst.w;
     float side = aInst.x;
-    float x = side * (uHalfW - 6.0);
+    float x = side * (uHalfW - 22.0);
     float y = aInst.y * uHalfH;
     float z = -aInst.z * uLength + position.x * w;
     vec3 wp = vec3(x, y + position.y * h, z);
@@ -305,7 +306,8 @@ const DUST_FRAG = /* glsl */ `
     float core = exp(-r * r * 3.4);
     float outA = core * vAlpha;
     if (outA < 0.01) discard;
-    gl_FragColor = vec4(vColor * outA, outA);
+    // Pure additive emissive light (alpha = 0 prevents premultiplied alpha overflow/black halos on bright ribs/floors)
+    gl_FragColor = vec4(vColor * outA, 0.0);
   }
 `;
 
@@ -557,6 +559,8 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
   });
   wallProgram.setBlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const wallMesh = new Mesh(gl, { geometry: wallGeo, program: wallProgram });
+  wallMesh.frustumCulled = false;
+  wallMesh.renderOrder = 0;
   wallMesh.setParent(scene);
 
   const ribCount = lowEnd ? 18 : 26;
@@ -579,6 +583,8 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
   });
   ribProgram.setBlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const ribMesh = new Mesh(gl, { geometry: ribGeo, program: ribProgram });
+  ribMesh.frustumCulled = false;
+  ribMesh.renderOrder = 2;
   ribMesh.setParent(scene);
 
   const crtGeo = buildInstancedCRTsGeometry(gl);
@@ -600,6 +606,8 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
   });
   crtProgram.setBlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const crtMesh = new Mesh(gl, { geometry: crtGeo, program: crtProgram });
+  crtMesh.frustumCulled = false;
+  crtMesh.renderOrder = 1;
   crtMesh.setParent(scene);
 
   const dustCount = lowEnd ? 320 : 680;
@@ -622,6 +630,8 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
   });
   dustProgram.setBlendFunc(gl.ONE, gl.ONE);
   const dustMesh = new Mesh(gl, { mode: gl.POINTS, geometry: dustGeo, program: dustProgram });
+  dustMesh.frustumCulled = false;
+  dustMesh.renderOrder = 3;
   dustMesh.setParent(scene);
 
   const postGeo = new Geometry(gl, {
@@ -640,6 +650,7 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
   });
   postProgram.setBlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const postMesh = new Mesh(gl, { geometry: postGeo, program: postProgram });
+  postMesh.frustumCulled = false;
   postMesh.setParent(postScene);
 
   let lastFov = 0;

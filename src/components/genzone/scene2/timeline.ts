@@ -59,7 +59,10 @@ export function getTunnelMetrics(vw: number, vh: number) {
     L,
     roomHalfW,
     roomHalfH,
-    panelTiltDeg: portrait ? 25 : 55,
+    panelTiltDeg: portrait ? 14 : 55,
+    // Scale camera yaw/pitch gently on portrait screens so left/right panels never clip off 360px viewports
+    yawScale: portrait ? 0.14 : 1,
+    pitchScale: portrait ? 0.25 : 1,
   };
 }
 
