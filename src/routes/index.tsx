@@ -59,9 +59,13 @@ function HomeHeroWithAbout({ ready, overlayOpen }: { ready: boolean; overlayOpen
   return (
     <Scroll3D config={scroll3dConfig} ready={ready}>
       <Hero ready={ready} overlayOpen={overlayOpen} />
-      <Scroll3DEmerge>
-        {SCENE2_ENABLED ? <Scene2Section /> : <About />}
-      </Scroll3DEmerge>
+      {SCENE2_ENABLED ? (
+        <Scene2Section />
+      ) : (
+        <Scroll3DEmerge>
+          <About />
+        </Scroll3DEmerge>
+      )}
     </Scroll3D>
   );
 }
@@ -77,16 +81,20 @@ function Index() {
         <Nav />
         <main>
           <HomeHeroWithAbout ready={ready} overlayOpen={cardOverlayOpen} />
-          {EVENTS_NEWSPAPER_ENABLED ? (
-            <NewspaperSection initialEvents={initialEvents} />
-          ) : (
-            <Events />
-          )}
-          <Gallery />
-          <Panel onOverlayOpenChange={setCardOverlayOpen} />
-          <Feedback />
+          <div className="relative z-30 bg-background">
+            {EVENTS_NEWSPAPER_ENABLED ? (
+              <NewspaperSection initialEvents={initialEvents} />
+            ) : (
+              <Events />
+            )}
+            <Gallery />
+            <Panel onOverlayOpenChange={setCardOverlayOpen} />
+            <Feedback />
+          </div>
         </main>
-        <Footer />
+        <div className="relative z-30 bg-background">
+          <Footer />
+        </div>
       </div>
     </SiteConfigProvider>
   );

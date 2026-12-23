@@ -125,7 +125,7 @@ export function Scene1Hero({
   overlayOpen?: boolean | undefined;
 }) {
   const reduce = Boolean(useReducedMotion());
-  const { active, inView, progress } = useScroll3D();
+  const { active, inView, progress, sharedCanvasHostRef } = useScroll3D();
 
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -232,7 +232,7 @@ export function Scene1Hero({
       return;
     }
 
-    const host = canvasHostRef.current;
+    const host = sharedCanvasHostRef.current ?? canvasHostRef.current;
     if (!host) return;
 
     const override = readIntroOverride();
@@ -670,8 +670,6 @@ export function Scene1Hero({
 
   const tl = DEFAULT_SCENE1_CONFIG.timeline;
   const scrollCueOpacity = useTransform(progress, [0, Math.max(0.03, tl.restEnd + 0.01)], [1, 0]);
-  // Fade dark backdrop away during explosion so About + .scene1-handoff-glow appear under flying particles
-  const backdropOpacity = useTransform(progress, [tl.explodeStart + 0.02, tl.explodeEnd], [1, 0]);
   // Crossfade DOM h1 + subtitle seamlessly into WebGL text snapshot particles right at explodeStart (0.36)
   const domCopyOpacity = useTransform(
     progress,
@@ -694,19 +692,19 @@ export function Scene1Hero({
       className="relative h-full min-h-[100dvh] w-full overflow-hidden"
       style={rootVars}
     >
-      {/* Solid dark backdrop behind the transparent WebGL canvas — dissolves out during explosion */}
-      <motion.div
-        aria-hidden="true"
-        data-scene1-backdrop="true"
-        className="pointer-events-none absolute inset-0 z-0 bg-background"
-        style={{ opacity: reduce || fallbackMode ? 1 : backdropOpacity }}
-      />
+      {/* Fallback mode (reduced motion or WebGL2 unavailable) owns its local backdrop */}
+      {fallbackMode && (
+        <div
+          aria-hidden="true"
+          data-scene1-backdrop="true"
+          className="pointer-events-none absolute inset-0 z-0 bg-background"
+        />
+      )}
 
-      {/* Full-stage transparent WebGL2 canvas (mounted dynamically from Scene1Canvas.ts) */}
-      {!fallbackMode && (
+      {/* Fallback local host only if rendered without Scroll3D's shared fixed host */}
+      {!fallbackMode && !sharedCanvasHostRef && (
         <div
           ref={canvasHostRef}
-          data-scene1-canvas-host="true"
           className="pointer-events-none absolute inset-0 z-[1] h-full w-full"
         />
       )}

@@ -155,6 +155,7 @@ interface Scroll3DContextValue {
   trackEl: HTMLElement | null;
   stageRef: React.RefObject<HTMLDivElement | null>;
   emergeRef: React.RefObject<HTMLDivElement | null>;
+  sharedCanvasHostRef: React.RefObject<HTMLDivElement | null>;
   registerTrack: (el: HTMLElement | null) => void;
 }
 
@@ -179,13 +180,14 @@ interface Scroll3DProps {
   children: ReactNode;
 }
 
-const REVEAL_START = DEFAULT_SCENE1_CONFIG.timeline.revealStart; // 0.55
-const STAGE_FADE_START = 0.86;
-const STAGE_FADE_END = 0.94;
+const REVEAL_START = DEFAULT_SCENE1_CONFIG.timeline.explodeStart; // 0.36
+const STAGE_FADE_START = 0.37;
+const STAGE_FADE_END = 0.43;
 
 /**
- * Option A Scene 1 Scroll provider: keeps exact exports consumed by src/routes/index.tsx
- * while backing progress and hand-off cleanly with Scene 1's 420dvh / 340dvh timeline.
+ * Shared Hero + Tunnel WebGL Scroll provider: hosts ONE persistent fixed WebGL2 canvas
+ * slot (`sharedCanvasHostRef`) at z-[1] so Scene 1 particles and Scene 2's 3D tunnel
+ * share the exact same WebGL context without ever mounting a second renderer.
  */
 export function Scroll3D({
   config = DEFAULT_HERO_SCROLL3D_CONFIG,
@@ -199,6 +201,7 @@ export function Scroll3D({
   const [trackEl, setTrackEl] = useState<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const emergeRef = useRef<HTMLDivElement | null>(null);
+  const sharedCanvasHostRef = useRef<HTMLDivElement | null>(null);
   const trackTargetRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -251,11 +254,17 @@ export function Scroll3D({
   });
 
   const heroProgress = progressOverride ?? gatedScroll;
-  // Keep exploding WebGL particles fully visible over the emerging About section through 0.90
+  // Hero DOM copy fades out quickly right after burst begins (0.37..0.43); WebGL stays alive inside shared fixed host
   const stageFade = useTransform(
     heroProgress,
     [STAGE_FADE_START, STAGE_FADE_END],
     [1, reduceMotion ? 1 : 0],
+  );
+  // Hero solid dark backdrop behind z-[1] shared WebGL canvas fades out at burst start so the tunnel opens cleanly
+  const heroBackdropFade = useTransform(
+    heroProgress,
+    [REVEAL_START, REVEAL_START + 0.14],
+    [1, 0],
   );
   const maxScrollPx = useMotionValue(2880);
 
@@ -281,7 +290,7 @@ export function Scroll3D({
   // Synchronize pointer gating and Nav.tsx scroll-spy data-emerge-active attribute
   // Note: Nav.tsx keeps "home" active while emergeActive !== "true" (0..0.55) and switches to "about" after 0.55.
   useMotionValueEvent(heroProgress, "change", (latest) => {
-    const sPe = latest >= 0.72 ? "none" : "auto";
+    const sPe = latest >= 0.38 ? "none" : "auto";
     if (stageRef.current && domStateRef.current.stagePe !== sPe) {
       domStateRef.current.stagePe = sPe;
       stageRef.current.style.pointerEvents = sPe;
@@ -308,7 +317,7 @@ export function Scroll3D({
   useEffect(() => {
     const cur = heroProgress.get();
     if (stageRef.current) {
-      stageRef.current.style.pointerEvents = active && cur >= 0.72 ? "none" : "auto";
+      stageRef.current.style.pointerEvents = active && cur >= 0.38 ? "none" : "auto";
     }
     if (emergeRef.current) {
       if (!active) {
@@ -339,6 +348,7 @@ export function Scroll3D({
       trackEl,
       stageRef,
       emergeRef,
+      sharedCanvasHostRef,
       registerTrack,
     }),
     [
@@ -358,7 +368,31 @@ export function Scroll3D({
     ],
   );
 
-  return <Scroll3DContext.Provider value={value}>{children}</Scroll3DContext.Provider>;
+  return (
+    <Scroll3DContext.Provider value={value}>
+      {/* Solid Hero backdrop strictly BELOW z-[1] shared WebGL canvas; fades out at burst start */}
+      {!reduceMotion && (
+        <motion.div
+          aria-hidden="true"
+          data-scene1-backdrop="true"
+          className="pointer-events-none fixed inset-0 z-0 bg-background"
+          style={{
+            opacity: heroBackdropFade,
+            visibility: inView ? "visible" : "hidden",
+          }}
+        />
+      )}
+      {/* Single shared fixed WebGL2 canvas host sitting strictly BEHIND DOM 3D tunnel panels (z-10) & hero copy (z-20) */}
+      <div
+        ref={sharedCanvasHostRef}
+        id="gz-shared-webgl-host"
+        data-scene1-canvas-host="true"
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-[1] h-[100dvh] w-full"
+      />
+      {children}
+    </Scroll3DContext.Provider>
+  );
 }
 
 export function Scroll3DTrack({

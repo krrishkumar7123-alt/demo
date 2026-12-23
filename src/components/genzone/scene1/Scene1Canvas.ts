@@ -29,7 +29,13 @@ import {
   WORD_SPIRAL_FRAG,
   WORD_SPIRAL_VERT,
 } from "./shaders";
-import { buildWordTextureBank, fetchUniqueMarqueeWords, type WordTextureEntry } from "./wordTextures";
+import {
+  buildWordTextureBank,
+  fetchUniqueMarqueeWords,
+  type WordTextureEntry,
+} from "./wordTextures";
+import { createTunnelScene } from "@/components/genzone/scene2/tunnelScene";
+import { tunnelBridge } from "@/components/genzone/scene2/tunnelBridge";
 
 export interface Scene1EngineCallbacks {
   onReady?: () => void;
@@ -295,6 +301,8 @@ export async function mountScene1Engine(
   const camera = new Camera(gl, { fov: fovDeg, near: 0.1, far: 40 });
   camera.position.set(0, 0, camZ);
   const scene = new Transform();
+  // Reuse the EXACT same WebGL2 renderer & context for Scene 2's 3D tunnel (never a second WebGL context)
+  const tunnel = createTunnelScene(gl, tunnelBridge.state.lowEnd);
 
   let vw = window.innerWidth || 1440;
   let vh = window.innerHeight || 900;
@@ -1195,9 +1203,12 @@ export async function mountScene1Engine(
     if (disposed) return;
     rafId = requestAnimationFrame(tick);
 
-    // Pause clock completely when off-screen, context lost, or tab hidden
-    if (!inView || contextLost || document.hidden) {
+    // Pause clock completely when NEITHER hero NOR tunnel is on-screen, context lost, or tab hidden
+    const tb = tunnelBridge.state;
+    const tunnelOnScreen = tb.mounted && tb.inView;
+    if ((!inView && !tunnelOnScreen) || contextLost || document.hidden) {
       lastNow = 0;
+      if (canvas.style.visibility !== "hidden") canvas.style.visibility = "hidden";
       return;
     }
 
@@ -1219,19 +1230,33 @@ export async function mountScene1Engine(
     // Snappy scroll progress follow so touch swipes & flicks feel immediate
     smoothProgress += (targetProgress - smoothProgress) * (1 - Math.exp(-dtSec * 22));
 
-    // Once explosion particles finish fading out past 0.94, clear once to transparent and pause draws
-    if (smoothProgress >= 0.94 && targetProgress >= 0.94) {
+    const heroActive =
+      inView &&
+      !(smoothProgress >= 0.94 && targetProgress >= 0.94) &&
+      !(tb.mounted && tb.p > 0.22);
+    const tunnelActive = tunnelOnScreen && (tb.active || smoothProgress >= cfg.timeline.explodeStart - 0.01);
+
+    if (!heroActive && !tunnelActive) {
       if (!clearedAfterFade) {
         clearedAfterFade = true;
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       }
+      if (canvas.style.visibility !== "hidden") canvas.style.visibility = "hidden";
       return;
     }
+    if (canvas.style.visibility !== "visible") canvas.style.visibility = "visible";
     clearedAfterFade = false;
 
-    const explodeSpan = Math.max(0.01, cfg.timeline.explodeEnd - cfg.timeline.explodeStart);
-    const explodeT = clamp((smoothProgress - cfg.timeline.explodeStart) / explodeSpan, 0, 1);
-    const postFade = 1 - smoothstep(cfg.timeline.explodeEnd - 0.02, 0.93, smoothProgress);
+    // Also skip the expensive hero uniform update loop once hero particles have fully dispersed into tunnel dust
+    if (heroActive) {
+      const explodeSpan = Math.max(0.01, cfg.timeline.explodeEnd - cfg.timeline.explodeStart);
+    const rawExplodeT = clamp((smoothProgress - cfg.timeline.explodeStart) / explodeSpan, 0, 1);
+    // When Scene 2 tunnel is mounted, sync burst dispersal cleanly to tunnel beat 0.00..0.14
+    const explodeT = tb.mounted && tb.p > 0.001 ? clamp(tb.p / 0.14, 0, 1) : rawExplodeT;
+    const postFade =
+      tb.mounted && tb.p > 0.001
+        ? 1 - smoothstep(0.09, 0.18, tb.p)
+        : 1 - smoothstep(cfg.timeline.explodeEnd - 0.02, 0.93, smoothProgress);
     const settlePulse =
       smoothProgress >= cfg.timeline.settleStart && smoothProgress <= cfg.timeline.explodeStart + 0.02
         ? Math.sin(
@@ -1392,8 +1417,23 @@ export async function mountScene1Engine(
       u["uTime"]!.value = tSec;
       u["uDim"]!.value = wordDim;
     }
+    }
 
-    renderer.render({ scene, camera });
+    // Single shared WebGL2 frame: draw Tunnel BEHIND first, clear depth, then draw Hero particles ON TOP
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (tunnelActive) {
+      const tunnelIn = tb.p > 0.002 ? 1 : smoothstep(cfg.timeline.explodeStart - 0.01, cfg.timeline.explodeStart + 0.09, smoothProgress);
+      const tunnelOut = 1 - smoothstep(0.91, 0.96, tb.p);
+      const tunnelAlpha = tunnelIn * tunnelOut;
+      const dpr = Math.min(window.devicePixelRatio || 1, cfg.tiers[tier].maxDpr);
+      tunnel.render(renderer, tb, tSec, tunnelAlpha, dpr);
+      if (heroActive) {
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+      }
+    }
+    if (heroActive) {
+      renderer.render({ scene, camera, clear: false });
+    }
 
     if (!firstFrameRendered) {
       firstFrameRendered = true;
@@ -1530,6 +1570,7 @@ export async function mountScene1Engine(
       canvas.removeEventListener("webglcontextrestored", handleContextRestored);
       document.removeEventListener("visibilitychange", handleVisibility);
       clearWordMeshes();
+      tunnel.dispose();
       if (particleGeo) particleGeo.remove();
       geometriesToDispose.forEach((g) => g.remove());
       texturesToDispose.forEach((t) => {
