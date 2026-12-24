@@ -3,7 +3,6 @@ import {
   useMotionValue,
   useMotionValueEvent,
   useReducedMotion,
-  useScroll,
   useSpring,
   useTransform,
   type MotionValue,
@@ -145,7 +144,8 @@ interface Scroll3DContextValue {
   active: boolean;
   isMobile: boolean;
   reduceMotion: boolean;
-  inView: boolean;
+  inViewRef: React.RefObject<boolean>;
+  subscribeInView: (cb: (inView: boolean) => void) => () => void;
   progress: MotionValue<number>;
   heroProgress: MotionValue<number>;
   rawScrollProgress: MotionValue<number>;
@@ -195,15 +195,27 @@ export function Scroll3D({
   progressOverride,
   children,
 }: Scroll3DProps) {
-  const reduceMotion = Boolean(useReducedMotion());
+  const rawReduceMotion = Boolean(useReducedMotion());
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  const reduceMotion = hydrated && rawReduceMotion;
   const [isMobile, setIsMobile] = useState(false);
-  const [inView, setInView] = useState(true);
+  const inViewRef = useRef(true);
+  const inViewSubsRef = useRef(new Set<(v: boolean) => void>());
+  const posterBackdropRef = useRef<HTMLDivElement | null>(null);
   const [posterRemoved, setPosterRemoved] = useState(false);
   const [trackEl, setTrackEl] = useState<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const emergeRef = useRef<HTMLDivElement | null>(null);
   const sharedCanvasHostRef = useRef<HTMLDivElement | null>(null);
   const trackTargetRef = useRef<HTMLElement | null>(null);
+
+  const subscribeInView = useCallback((cb: (v: boolean) => void) => {
+    inViewSubsRef.current.add(cb);
+    return () => {
+      inViewSubsRef.current.delete(cb);
+    };
+  }, []);
 
   // Unmount poster completely once live WebGL canvas renders frame 1 and finishes its 400ms crossfade
   useEffect(() => {
@@ -238,7 +250,13 @@ export function Scroll3D({
     if (!trackEl || typeof IntersectionObserver === "undefined") return;
     const obs = new IntersectionObserver(
       (entries) => {
-        setInView(entries[0]?.isIntersecting ?? true);
+        const next = entries[0]?.isIntersecting ?? true;
+        if (inViewRef.current === next) return;
+        inViewRef.current = next;
+        if (posterBackdropRef.current) {
+          posterBackdropRef.current.style.visibility = next ? "visible" : "hidden";
+        }
+        for (const cb of inViewSubsRef.current) cb(next);
       },
       { threshold: 0 },
     );
@@ -246,10 +264,8 @@ export function Scroll3D({
     return () => obs.disconnect();
   }, [trackEl]);
 
-  const { scrollYProgress } = useScroll({
-    target: trackTargetRef,
-    offset: ["start start", "end end"],
-  });
+  const scrollYProgress = useMotionValue(0);
+  const trackMetricsRef = useRef({ top: 0, maxScroll: 1800, lastW: 0, lastH: 0 });
 
   const active = config.enabled && !reduceMotion;
 
@@ -285,44 +301,93 @@ export function Scroll3D({
   );
   const maxScrollPx = useMotionValue(1800);
 
+  // Replace Motion.useScroll (`updateAxisInfo` layout reads per scroll tick) with ONE cached passive scroll reader
   useEffect(() => {
     if (!trackEl) return;
-    const measure = () => {
-      const h = trackEl.getBoundingClientRect().height;
+    const measure = (force = false) => {
+      const w = document.documentElement.clientWidth || window.innerWidth || 1440;
       const vh = window.innerHeight || 900;
-      maxScrollPx.set(Math.max(1, h - vh));
+      const m = trackMetricsRef.current;
+      if (!force && m.lastW > 0 && w < 768 && Math.abs(w - m.lastW) < 4 && Math.abs(vh - m.lastH) < m.lastH * 0.16) {
+        return;
+      }
+      const r = trackEl.getBoundingClientRect();
+      m.top = r.top + window.scrollY;
+      m.maxScroll = Math.max(1, r.height - vh);
+      m.lastW = w;
+      m.lastH = vh;
+      maxScrollPx.set(m.maxScroll);
     };
-    measure();
-    window.addEventListener("resize", measure);
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    let prevRawP = -1;
+    const syncScroll = () => {
+      const m = trackMetricsRef.current;
+      const p = Math.max(0, Math.min(1, (window.scrollY - m.top) / m.maxScroll));
+      const jump = prevRawP >= 0 && Math.abs(p - prevRawP) > 0.4;
+      prevRawP = p;
+      scrollYProgress.set(p);
+      if (jump) {
+        smoothedScroll.jump(p);
+        maxScrollPx.set(m.maxScroll);
+      }
+    };
+    measure(true);
+    syncScroll();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onResize = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        measure(false);
+        syncScroll();
+      }, 140);
+    };
+    window.addEventListener("scroll", syncScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onResize) : null;
     ro?.observe(trackEl);
     return () => {
-      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", syncScroll);
+      window.removeEventListener("resize", onResize);
+      if (timer) clearTimeout(timer);
       ro?.disconnect();
     };
-  }, [trackEl, isMobile, active, maxScrollPx]);
+  }, [trackEl, isMobile, active, maxScrollPx, scrollYProgress, smoothedScroll]);
 
-  const domStateRef = useRef({ stagePe: "", vis: "", pe: "", act: "" });
+  const domStateRef = useRef({ stagePe: "", vis: "", pe: "", act: "", beforeRev: "", revealOp: "" });
+  const scene2ElRef = useRef<HTMLElement | null>(null);
+  const getScene2Target = () => {
+    if (emergeRef.current) return emergeRef.current;
+    if (!scene2ElRef.current || !scene2ElRef.current.isConnected) {
+      scene2ElRef.current = document.querySelector<HTMLElement>("[data-scene2-section='true']");
+    }
+    return scene2ElRef.current;
+  };
 
   // Synchronize pointer gating, early Scene 2 DOM hide before revealStart, and Nav.tsx scroll-spy
   useMotionValueEvent(heroProgress, "change", (latest) => {
-    const sPe = latest >= EXPLODE_START + 0.02 ? "none" : "auto";
+    const effectiveLatest = Math.max(latest, scrollYProgress.get());
+    const sPe = effectiveLatest >= EXPLODE_START + 0.02 ? "none" : "auto";
     if (stageRef.current && domStateRef.current.stagePe !== sPe) {
       domStateRef.current.stagePe = sPe;
       stageRef.current.style.pointerEvents = sPe;
     }
-    if (typeof document !== "undefined" && active) {
-      const beforeRev = latest < REVEAL_START ? "true" : "false";
-      if (document.documentElement.dataset["heroBeforeReveal"] !== beforeRev) {
-        document.documentElement.dataset["heroBeforeReveal"] = beforeRev;
+    const s2Target = getScene2Target();
+    if (s2Target && active) {
+      const beforeRev = effectiveLatest < REVEAL_START ? "true" : "false";
+      if (domStateRef.current.beforeRev !== beforeRev) {
+        domStateRef.current.beforeRev = beforeRev;
+        s2Target.dataset["heroBeforeReveal"] = beforeRev;
       }
-      const revealOp = latest < REVEAL_START ? 0 : Math.min(1, (latest - REVEAL_START) / 0.16);
-      document.documentElement.style.setProperty("--scene2-dom-opacity", revealOp.toFixed(3));
+      const revealOp = effectiveLatest < REVEAL_START ? "0.000" : Math.min(1, (effectiveLatest - REVEAL_START) / 0.16).toFixed(3);
+      if (domStateRef.current.revealOp !== revealOp) {
+        domStateRef.current.revealOp = revealOp;
+        s2Target.style.setProperty("--scene2-dom-opacity", revealOp);
+      }
     }
     if (emergeRef.current && active) {
-      const vis = latest < REVEAL_START - 0.03 ? "hidden" : "visible";
-      const pe = latest >= 0.98 ? "auto" : "none";
-      const act = latest >= REVEAL_START ? "true" : "false";
+      const vis = effectiveLatest < REVEAL_START - 0.03 ? "hidden" : "visible";
+      const pe = effectiveLatest >= 0.98 ? "auto" : "none";
+      const act = effectiveLatest >= REVEAL_START ? "true" : "false";
       if (domStateRef.current.vis !== vis) {
         domStateRef.current.vis = vis;
         emergeRef.current.style.visibility = vis;
@@ -339,18 +404,24 @@ export function Scroll3D({
   });
 
   useEffect(() => {
-    const cur = heroProgress.get();
+    const cur = Math.max(heroProgress.get(), scrollYProgress.get());
     if (stageRef.current) {
       stageRef.current.style.pointerEvents = active && cur >= EXPLODE_START + 0.02 ? "none" : "auto";
     }
-    if (typeof document !== "undefined") {
+    const s2Target = getScene2Target();
+    if (s2Target) {
       if (!active) {
-        document.documentElement.dataset["heroBeforeReveal"] = "false";
-        document.documentElement.style.setProperty("--scene2-dom-opacity", "1");
+        domStateRef.current.beforeRev = "false";
+        domStateRef.current.revealOp = "1.000";
+        s2Target.dataset["heroBeforeReveal"] = "false";
+        s2Target.style.setProperty("--scene2-dom-opacity", "1.000");
       } else {
-        document.documentElement.dataset["heroBeforeReveal"] = cur < REVEAL_START ? "true" : "false";
-        const revealOp = cur < REVEAL_START ? 0 : Math.min(1, (cur - REVEAL_START) / 0.16);
-        document.documentElement.style.setProperty("--scene2-dom-opacity", revealOp.toFixed(3));
+        const beforeRev = cur < REVEAL_START ? "true" : "false";
+        const revealOp = cur < REVEAL_START ? "0.000" : Math.min(1, (cur - REVEAL_START) / 0.16).toFixed(3);
+        domStateRef.current.beforeRev = beforeRev;
+        domStateRef.current.revealOp = revealOp;
+        s2Target.dataset["heroBeforeReveal"] = beforeRev;
+        s2Target.style.setProperty("--scene2-dom-opacity", revealOp);
       }
     }
     if (emergeRef.current) {
@@ -364,7 +435,7 @@ export function Scroll3D({
         emergeRef.current.dataset["emergeActive"] = cur >= REVEAL_START ? "true" : "false";
       }
     }
-  }, [active, heroProgress]);
+  }, [active, heroProgress, scrollYProgress]);
 
   const value = useMemo<Scroll3DContextValue>(
     () => ({
@@ -373,7 +444,8 @@ export function Scroll3D({
       active,
       isMobile,
       reduceMotion,
-      inView,
+      inViewRef,
+      subscribeInView,
       progress: heroProgress,
       heroProgress,
       rawScrollProgress: progressOverride ?? scrollYProgress,
@@ -391,7 +463,7 @@ export function Scroll3D({
       active,
       isMobile,
       reduceMotion,
-      inView,
+      subscribeInView,
       heroProgress,
       progressOverride,
       scrollYProgress,
@@ -407,12 +479,13 @@ export function Scroll3D({
       {/* Corridor poster backdrop removed completely from DOM after live WebGL 400ms crossfade */}
       {!reduceMotion && !posterRemoved && (
         <motion.div
+          ref={posterBackdropRef}
           aria-hidden="true"
           data-scene1-backdrop="true"
           className="scene1-poster-layer pointer-events-none fixed inset-0 z-0"
           style={{
             opacity: heroBackdropFade,
-            visibility: inView ? "visible" : "hidden",
+            visibility: inViewRef.current ? "visible" : "hidden",
           }}
         >
           <img
@@ -528,7 +601,7 @@ export function Scroll3DEmerge({
   className?: string;
   preview?: boolean;
 }) {
-  const { active, reduceMotion, inView, progress, rawScrollProgress, maxScrollPx, emergeRef } =
+  const { active, reduceMotion, progress, rawScrollProgress, maxScrollPx, emergeRef } =
     useScroll3D();
   const alignRef = useRef<HTMLDivElement | null>(null);
   const revealRef = useRef<HTMLDivElement | null>(null);
@@ -563,6 +636,7 @@ export function Scroll3DEmerge({
   }, [active, preview, rawScrollProgress, maxScrollPx]);
 
   const wasResetRef = useRef(false);
+  const lastRevWcRef = useRef("");
   useMotionValueEvent(progress, "change", (latest) => {
     const rev = revealRef.current;
     if (!rev || !active) return;
@@ -572,6 +646,11 @@ export function Scroll3DEmerge({
       rev.style.transform = "none";
     } else if (!shouldReset && wasResetRef.current) {
       wasResetRef.current = false;
+    }
+    const nextWc = latest >= REVEAL_START - 0.03 && latest < 0.985 ? "transform, opacity" : "auto";
+    if (lastRevWcRef.current !== nextWc) {
+      lastRevWcRef.current = nextWc;
+      rev.style.willChange = nextWc;
     }
   });
 
@@ -619,7 +698,6 @@ export function Scroll3DEmerge({
             scale,
             opacity,
             transformOrigin: "50% 50dvh",
-            willChange: inView ? "transform, opacity" : "auto",
           }}
         >
           <motion.div

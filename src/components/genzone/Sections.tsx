@@ -1418,7 +1418,7 @@ export function Gallery() {
   return (
     <section
       id="gallery"
-      className="relative bg-charcoal overflow-hidden px-5 py-16 scroll-mt-16 sm:py-24 md:px-16 md:py-40"
+      className="relative bg-charcoal overflow-hidden px-5 pt-24 pb-16 scroll-mt-16 sm:pt-28 sm:pb-24 md:px-16 md:pt-36 md:pb-40"
     >
       {backgroundItems.length > 0 && (
         <div

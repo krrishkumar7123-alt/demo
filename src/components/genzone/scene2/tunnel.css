@@ -52,40 +52,77 @@
   border: 0;
 }
 
-/* Pure architectural matte gallery plaster look — subtle shadow depth only */
+/* Shared Scene 2 panel & engraved slab tokens (used by both desktop 3D bays and mobile slabs) */
+[data-scene2-section="true"] {
+  --slab-bevel: 0;
+  --slab-grain: 0;
+  --engrave-depth: 0;
+  --slab-radius: 3px;
+  --slab-cream: #ede8df;
+  --slab-mobile-cream: #e6dccb;
+  --slab-body-cream: #dcd3c4;
+  --slab-amber: #f4b168;
+  --slab-cyan: #24ccda;
+  --slab-pink: #ee72b2;
+  --slab-pink-slash: #e25aa2;
+  --slab-violet: #d9a8ff;
+  --slab-engrave-dark: rgba(0, 0, 0, 0.94);
+  --slab-engrave-light: rgba(255, 228, 198, 0.24);
+  --slab-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.88);
+  --slab-shadow-md: 0 2px 10px rgba(0, 0, 0, 0.88);
+  --slab-shadow-lg: 0 4px 18px rgba(0, 0, 0, 0.78);
+}
+
+/* Shared architectural surface class: transparent on desktop 3D concrete walls; charcoal bevelled slab on mobile */
+.wall-slab {
+  position: relative;
+  background: transparent;
+  border: 0;
+}
+
+/* Shared engraved text class: wall-lit drop shadows on desktop; incised upper-left dark / lower-right light on mobile */
+.engraved {
+  color: var(--engraved-ink, var(--slab-cream));
+}
+
+.engraved-body {
+  color: var(--slab-body-cream);
+}
+
+/* Pure architectural matte gallery plaster look on desktop */
 .s2-graffiti-mist-backdrop {
   background: transparent;
 }
 
-/* Wide bold architectural geometric display lettering (matched to gallery wall reference) */
+/* Wide bold architectural geometric display lettering (desktop 3D wall bays) */
 .s2-graffiti-wall-heading {
   font-family: "Unbounded", "Space Grotesk", sans-serif;
   font-weight: 900;
   text-transform: uppercase;
   line-height: 0.96;
   letter-spacing: 0.03em;
-  color: #ede8df;
-  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.78);
+  color: var(--slab-cream);
+  text-shadow: var(--slab-shadow-lg);
 }
 
 .s2-graffiti-wall-heading--pink {
   color: #efeaf0;
-  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.78), 0 0 28px rgba(212, 56, 136, 0.25);
+  text-shadow: var(--slab-shadow-lg), 0 0 28px rgba(212, 56, 136, 0.25);
 }
 
 .s2-graffiti-wall-heading--amber {
   color: #f0ebe2;
-  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.78), 0 0 28px rgba(228, 142, 68, 0.24);
+  text-shadow: var(--slab-shadow-lg), 0 0 28px rgba(228, 142, 68, 0.24);
 }
 
 .s2-graffiti-wall-heading--cyan {
   color: #e8f1f3;
-  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.78), 0 0 28px rgba(36, 204, 218, 0.24);
+  text-shadow: var(--slab-shadow-lg), 0 0 28px rgba(36, 204, 218, 0.24);
 }
 
 .s2-graffiti-wall-heading--violet {
   color: #efeaf4;
-  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.78), 0 0 28px rgba(155, 66, 214, 0.26);
+  text-shadow: var(--slab-shadow-lg), 0 0 28px rgba(155, 66, 214, 0.26);
 }
 
 /* Sleek gallery hairline divider accent */
@@ -106,7 +143,7 @@
   font-family: "Space Grotesk", sans-serif;
   color: #e8e4dc;
   font-weight: 400;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.88);
+  text-shadow: var(--slab-shadow-md);
 }
 
 .s2-graffiti-teaser {
@@ -130,13 +167,13 @@
   font-family: "Space Grotesk", sans-serif;
   color: #eee9e0;
   font-weight: 400;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.88);
+  text-shadow: var(--slab-shadow-md);
 }
 
 .s2-msg-graffiti-author {
   font-family: "JetBrains Mono", monospace;
   font-weight: 600;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.88);
+  text-shadow: var(--slab-shadow-sm);
 }
 
 /* Matte gallery photo frame next to message quote */
@@ -263,8 +300,305 @@
   border-color: rgba(255, 84, 140, 0.5);
 }
 
+@media (max-width: 767px), (pointer: coarse) {
+  .s2-crt-distant-static {
+    animation: none;
+  }
+
+  /* Carve 3D wall-bay text flush INTO concrete on mobile (eliminate blurred floating drop shadows & neon halos) */
+  .s2-wall-bay .s2-graffiti-wall-heading,
+  .s2-wall-bay .s2-graffiti-wall-heading--pink,
+  .s2-wall-bay .s2-graffiti-wall-heading--amber,
+  .s2-wall-bay .s2-graffiti-wall-heading--cyan,
+  .s2-wall-bay .s2-graffiti-wall-heading--violet {
+    color: #d6ccbc;
+    text-shadow:
+      -1px -1.5px 0 rgba(0, 0, 0, 0.96),
+      1px 1px 0 rgba(255, 238, 215, 0.24);
+  }
+
+  .s2-wall-bay .s2-msg-graffiti-heading,
+  .s2-wall-bay .s2-graffiti-eyebrow,
+  .s2-wall-bay .s2-graffiti-teaser,
+  .s2-wall-bay .s2-msg-graffiti-author {
+    text-shadow:
+      -1px -1px 0 rgba(0, 0, 0, 0.94),
+      1px 1px 0 rgba(255, 238, 215, 0.2);
+  }
+
+  .s2-wall-bay .s2-graffiti-body,
+  .s2-wall-bay .s2-msg-graffiti-quote {
+    color: #d1c8b9;
+    text-shadow:
+      0 1px 0 rgba(0, 0, 0, 0.85),
+      0 -1px 0 rgba(255, 235, 210, 0.08);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .s2-tunnel-world {
     will-change: auto;
+  }
+  .s2-crt-distant-static {
+    animation: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Mobile Engraved Charcoal Wall Slabs (<768px / coarse pointer):
+ * Single-element matte charcoal slab (bevelled inset top highlight + bottom shadow,
+ * thin rim, soft drop shadow <=24px, diagonal/horizontal brushed scanlines, 64x64 static grain PNG,
+ * faint warm-to-teal corner tint, and incised upper-left/lower-right engraved headings).
+ * Zero backdrop-filter / blur / mix-blend-mode / SVG filters / animated gradients.
+ * -------------------------------------------------------------------------- */
+[data-scene2-mode="mobile-flat"] {
+  --slab-bevel: 0;
+  --slab-grain: 0;
+  --engrave-depth: 1;
+  --engrave-light: rgba(255, 238, 215, 0.28);
+  --slab-mobile-cream: #cfc5b4;
+  --slab-body-cream: #c5bcad;
+  --slab-amber: #d49856;
+  --slab-cyan: #3ab6c4;
+  --slab-pink: #cc669c;
+}
+
+.s2-mobile-hud-safe {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  height: 100%;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 74px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  padding-left: max(20px, 5vw, env(safe-area-inset-left, 0px));
+  padding-right: max(46px, calc(env(safe-area-inset-right, 0px) + 42px));
+}
+
+.s2-mobile-card-slot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: inherit;
+  transform-origin: center center;
+}
+
+.s2-mobile-card-slot[data-fading="true"] {
+  will-change: transform, opacity;
+}
+
+.s2-mobile-studio-bg {
+  will-change: opacity;
+}
+
+[data-scene2-mode="mobile-flat"] .wall-slab,
+.s2-mobile-card.wall-slab {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  max-height: calc(100svh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  background: none;
+  background-color: transparent;
+  background-image: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  text-align: left;
+  contain: layout paint;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
+/* Engraved treatment directly on wall surface (zero box/border/backdrop-filter/blur) */
+[data-scene2-mode="mobile-flat"] .engraved {
+  color: var(--engraved-ink, var(--slab-mobile-cream));
+  text-shadow:
+    calc(-1px * var(--engrave-depth)) calc(-1.5px * var(--engrave-depth)) calc(1px * var(--engrave-depth)) rgba(0, 0, 0, 0.96),
+    calc(-2px * var(--engrave-depth)) calc(-2px * var(--engrave-depth)) calc(3px * var(--engrave-depth)) rgba(0, 0, 0, 0.72),
+    calc(1px * var(--engrave-depth)) calc(1px * var(--engrave-depth)) 0 var(--engrave-light, rgba(255, 238, 215, 0.28)),
+    0 2px 3px rgba(0, 0, 0, 0.55);
+}
+
+/* Deeper V-cut recessed shading on large chiselled wall headings */
+[data-scene2-mode="mobile-flat"] .s2-mobile-headline,
+[data-scene2-mode="mobile-flat"] .s2-mobile-bay-heading,
+[data-scene2-mode="mobile-flat"] .s2-mobile-msg-heading {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--engraved-ink, var(--slab-mobile-cream)) 68%, #070709) 0%,
+    var(--engraved-ink, var(--slab-mobile-cream)) 55%,
+    color-mix(in srgb, var(--engraved-ink, var(--slab-mobile-cream)) 86%, #ffffff) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Soft cream carved body copy with subtle 1px dark & light groove */
+[data-scene2-mode="mobile-flat"] .engraved-body {
+  color: #dcd3c4;
+  text-shadow:
+    0 calc(1px * var(--engrave-depth)) 1px rgba(0, 0, 0, 0.9),
+    0 calc(-1px * var(--engrave-depth)) 0 rgba(255, 235, 210, 0.1);
+}
+
+/* Carved 1px wall separator (dark line above, subtle highlight below) */
+.s2-engrave-rule {
+  border-top: 1px solid rgba(0, 0, 0, 0.78);
+  box-shadow: inset 0 1px 0 rgba(255, 235, 210, 0.12);
+}
+
+.s2-engrave-vrule {
+  border-left: 1.5px solid rgba(0, 0, 0, 0.78);
+  box-shadow: inset 1px 0 0 rgba(255, 235, 210, 0.12);
+}
+
+[data-scene2-mode="mobile-flat"] .s2-graffiti-slash {
+  height: 1px;
+  border-radius: 0;
+  background: none !important;
+  border-top: 1px solid rgba(0, 0, 0, 0.84);
+  box-shadow: 0 1px 0 rgba(255, 235, 210, 0.16);
+}
+
+.s2-mobile-eyebrow {
+  font-family: "JetBrains Mono", monospace;
+  font-size: clamp(9.5px, 2.7vw, 11px);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.s2-mobile-headline {
+  font-family: "Unbounded", "Space Grotesk", sans-serif;
+  font-weight: 900;
+  text-transform: uppercase;
+  font-size: clamp(23px, 7.6vw, 42px);
+  line-height: 1.06;
+  letter-spacing: 0.025em;
+  overflow-wrap: anywhere;
+}
+
+.s2-mobile-bay-heading {
+  font-family: "Unbounded", "Space Grotesk", sans-serif;
+  font-weight: 900;
+  text-transform: uppercase;
+  font-size: clamp(21px, 6.2vw, 34px);
+  line-height: 1.06;
+  letter-spacing: 0.025em;
+  overflow-wrap: anywhere;
+}
+
+.s2-mobile-teaser {
+  font-family: "Space Grotesk", sans-serif;
+  font-weight: 600;
+  font-size: clamp(14px, 3.8vw, 16px);
+  line-height: 1.35;
+  letter-spacing: 0.015em;
+  overflow-wrap: anywhere;
+}
+
+.s2-mobile-msg-heading {
+  font-family: "Unbounded", "Space Grotesk", sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: clamp(14px, 4.2vw, 19px);
+  line-height: 1.12;
+  letter-spacing: 0.05em;
+  overflow-wrap: anywhere;
+}
+
+.s2-mobile-body {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: clamp(13.5px, 3.6vw, 15.5px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.s2-mobile-tv-slot {
+  position: relative;
+  width: min(100% - 24px, 560px);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  contain: layout paint;
+  will-change: transform, opacity;
+}
+
+/* Reduced motion & mobile fallback: matching wall-engraved text without scroll animation */
+@media (max-width: 767px), (pointer: coarse) {
+  [data-scene2-mode="fallback"] {
+    --slab-bevel: 0;
+    --slab-grain: 0;
+    --engrave-depth: 1;
+    --engrave-light: rgba(255, 235, 210, 0.18);
+  }
+
+  [data-scene2-mode="fallback"] .wall-slab {
+    width: 100%;
+    max-width: 100%;
+    background: none;
+    background-color: transparent;
+    background-image: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+    text-align: left;
+    contain: layout paint;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 320px;
+  }
+
+  [data-scene2-mode="fallback"] .engraved {
+    color: var(--engraved-ink, var(--slab-mobile-cream));
+    text-shadow:
+      calc(-1px * var(--engrave-depth)) calc(-1px * var(--engrave-depth)) calc(1px * var(--engrave-depth)) rgba(0, 0, 0, 0.85),
+      calc(1px * var(--engrave-depth)) calc(1px * var(--engrave-depth)) calc(1px * var(--engrave-depth)) var(--engrave-light, rgba(255, 235, 210, 0.18)),
+      0 2px 3px rgba(0, 0, 0, 0.5);
+  }
+
+  [data-scene2-mode="fallback"] .engraved-body {
+    color: var(--slab-body-cream);
+    text-shadow:
+      0 calc(1px * var(--engrave-depth)) 0 rgba(0, 0, 0, 0.6),
+      0 calc(-1px * var(--engrave-depth)) 0 rgba(255, 235, 210, 0.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s2-mobile-card-slot,
+  .s2-mobile-card-slot[data-fading="true"] {
+    will-change: auto;
+    transition: none;
+  }
+}
+
+/* High-contrast fallback: solid dark backing, white border & plain crisp text, zero grain/textures/shadows */
+@media (prefers-contrast: more) {
+  [data-scene2-mode="mobile-flat"] .wall-slab,
+  [data-scene2-mode="fallback"] .wall-slab {
+    background-color: #050507;
+    background-image: none;
+    border: 1.5px solid #ffffff;
+    box-shadow: none;
+  }
+
+  [data-scene2-mode="mobile-flat"] .engraved,
+  [data-scene2-mode="mobile-flat"] .engraved-body,
+  [data-scene2-mode="fallback"] .engraved,
+  [data-scene2-mode="fallback"] .engraved-body {
+    color: #ffffff;
+    text-shadow: none;
   }
 }

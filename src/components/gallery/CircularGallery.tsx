@@ -30,7 +30,8 @@ export interface CircularGalleryProps extends HTMLAttributes<HTMLDivElement> {
   autoScroll?: number;
   openOnClick?: boolean;
   intro?: boolean;
-  onItemClick?: (item: CircularGalleryItem, index: number) => void;
+  paused?: boolean;
+  onItemClick?: (item: CircularGalleryItem, index: number, originRect?: DOMRect) => void;
   onActiveChange?: (index: number) => void;
   dpr?: number;
   className?: string;
@@ -281,6 +282,7 @@ export const CircularGallery = ({
   autoScroll = 0,
   openOnClick = true,
   intro = true,
+  paused = false,
   onItemClick,
   onActiveChange,
   dpr,
@@ -317,6 +319,7 @@ export const CircularGallery = ({
     autoScroll,
     openOnClick,
     intro,
+    paused,
     onItemClick,
     onActiveChange,
     dpr,
@@ -722,7 +725,10 @@ export const CircularGallery = ({
         resizePending = false;
         applyResize();
       }
-      if (!visible || document.hidden) return;
+      if (!visible || document.hidden || settingsRef.current.paused) {
+        last = 0;
+        return;
+      }
       const s = settingsRef.current;
       const dt = last ? clamp((now - last) / 1000, 0.0005, 0.05) : 1 / 60;
       last = now;
@@ -807,7 +813,7 @@ export const CircularGallery = ({
     };
 
     function wake() {
-      if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame);
+      if (!raf && visible && !document.hidden && !settingsRef.current.paused) raf = requestAnimationFrame(frame);
     }
 
     let resizePending = false;
@@ -890,7 +896,7 @@ export const CircularGallery = ({
       if (drag && drag.id === event.pointerId) {
         const dx = event.clientX - drag.x0;
         const dy = event.clientY - drag.y0;
-        if (!drag.moved && Math.hypot(dx, dy) > 6) {
+        if (!drag.moved && Math.hypot(dx, dy) > 8) {
           if (Math.abs(dy) > Math.abs(dx) && event.pointerType !== 'mouse') {
             state.drag = null;
             return;
@@ -919,7 +925,7 @@ export const CircularGallery = ({
       container.removeAttribute('data-dragging');
       if (container.hasPointerCapture?.(event.pointerId)) container.releasePointerCapture(event.pointerId);
       const totalDist = Math.hypot(event.clientX - drag.x0, event.clientY - drag.y0);
-      if (drag.moved || totalDist > 6) {
+      if (drag.moved || totalDist > 8) {
         const samples = drag.samples;
         if (samples.length > 1) {
           const a = samples[0];
@@ -937,7 +943,14 @@ export const CircularGallery = ({
         if (state.open > 0.5) close();
         return;
       }
-      s.onItemClick?.(card.item, card.index);
+      const cRect = container.getBoundingClientRect();
+      const originRect = new DOMRect(
+        cRect.left + cRect.width / 2 + card.x - card.w / 2,
+        cRect.top + cRect.height / 2 - card.y - card.h / 2,
+        card.w,
+        card.h,
+      );
+      s.onItemClick?.(card.item, card.index, originRect);
       if (!s.openOnClick) {
         setSlot(card.slot);
         return;
@@ -1146,7 +1159,13 @@ export const CircularGallery = ({
               aria-label={`${item.text || item.alt || 'Image'}, ${index + 1} of ${count}`}
               aria-current={index === active ? 'true' : undefined}
               onFocus={() => engineRef.current?.focus(index)}
-              onClick={() => engineRef.current?.open(index)}
+              onClick={() => {
+                if (!openOnClick) {
+                  onItemClick?.(item, index, containerRef.current?.getBoundingClientRect());
+                } else {
+                  engineRef.current?.open(index);
+                }
+              }}
             >
               {item.text || item.alt || `Image ${index + 1}`}
             </button>

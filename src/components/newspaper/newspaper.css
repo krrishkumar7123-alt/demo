@@ -213,7 +213,7 @@
 
 @media (min-width: 768px) {
   .gz-news-spread {
-    grid-template-columns: minmax(0, 1fr) 2px minmax(0, 1.04fr);
+    grid-template-columns: minmax(0, 1.04fr) 2px minmax(0, 1fr);
     gap: 0 1.45rem;
     padding-top: 0.9rem;
   }

@@ -37,22 +37,22 @@ export const KEYS = [
 // Forward travel fraction along -Z (stays anchored per bay while camera pans down from Pillar to Panel Message!)
 export const TRAVEL = [
   0,
-  0.05,
-  0.26,
-  0.26,
-  0.26,
-  0.26,
-  0.445,
-  0.445,
-  0.445,
-  0.445,
-  0.625,
-  0.625,
-  0.625,
-  0.625,
-  0.772,
-  0.772,
-  0.772,
+  0.04,
+  0.22,
+  0.22,
+  0.22,
+  0.22,
+  0.46,
+  0.46,
+  0.46,
+  0.46,
+  0.64,
+  0.64,
+  0.64,
+  0.64,
+  0.84,
+  0.84,
+  0.84,
   1,
   1,
 ] as const;
@@ -171,8 +171,8 @@ export const TUNNEL_VH = {
 } as const;
 
 export const TUNNEL_LENGTH_PX = {
-  desktop: 4600,
-  mobile: 3500,
+  desktop: 5400,
+  mobile: 4200,
 } as const;
 
 export const TUNNEL_FOV_DEG = {
@@ -180,7 +180,7 @@ export const TUNNEL_FOV_DEG = {
   mobile: 62,
 } as const;
 
-export function getTunnelMetrics(vw: number, vh: number) {
+export function getTunnelMetrics(vw: number, vh: number, flatMobile = false) {
   const portrait = vh > vw * 1.05 || vw < 768;
   const fovDeg = portrait ? TUNNEL_FOV_DEG.mobile : TUNNEL_FOV_DEG.desktop;
   const halfH = Math.max(1, vh * 0.5);
@@ -188,7 +188,7 @@ export function getTunnelMetrics(vw: number, vh: number) {
   const L = portrait ? TUNNEL_LENGTH_PX.mobile : TUNNEL_LENGTH_PX.desktop;
 
   // Generous concrete industrial corridor width & height
-  const roomHalfW = portrait ? Math.max(vw * 0.68, 285) : Math.max(vw * 0.46, 560);
+  const roomHalfW = portrait ? Math.max(vw * 0.84, 330) : Math.max(vw * 0.46, 560);
   const roomHalfH = portrait ? Math.max(vh * 0.46, 360) : Math.max(vh * 0.43, 370);
 
   return {
@@ -198,11 +198,11 @@ export function getTunnelMetrics(vw: number, vh: number) {
     L,
     roomHalfW,
     roomHalfH,
-    // Keep wall turns readable on portrait 360x800 while strongly zoomed in
-    yawScale: portrait ? 38 / 56 : 1,
-    pitchScale: 1,
-    camXScale: portrait ? 0.34 : 1,
-    camYScale: portrait ? 0.92 : 1,
+    // Keep desktop untouched; pull back portrait camera for wide corridor perspective showing surrounding bays
+    yawScale: flatMobile ? 0 : portrait ? 38 / 56 : 1,
+    pitchScale: flatMobile ? 0 : 1,
+    camXScale: flatMobile ? 0 : portrait ? 0 : 1,
+    camYScale: flatMobile ? 0 : portrait ? 0.58 : 1,
     zoomBoost: 1,
   };
 }
@@ -323,15 +323,15 @@ export function getWallBayGeometries(metrics: TunnelMetrics): WallBayGeometry[] 
 
     // Projected horizontal screen scale along wall X' (sin(alpha) * renderScale)
     const projXScale = renderScale * Math.sin(turnRad);
-    const targetScreenW = portrait ? 222 : 540;
-    const lowerScreenW = portrait ? 216 : 510;
+    const targetScreenW = portrait ? 202 : 540;
+    const lowerScreenW = portrait ? 198 : 510;
     const upperWidthPx = Math.round(targetScreenW / Math.max(0.45, projXScale));
     const lowerWidthPx = Math.round(lowerScreenW / Math.max(0.45, projXScale));
 
-    const upperBodyPx = Math.max(12, Math.min(18, Math.round((portrait ? 15 : 18) / Math.max(0.85, renderScale))));
-    const lowerBodyPx = Math.max(12, Math.min(17, Math.round((portrait ? 14.5 : 17.5) / Math.max(0.85, renderScale))));
-    const headingPx = Math.round((portrait ? 26 : 46) / Math.max(0.85, renderScale));
-    const msgHeadingPx = Math.round((portrait ? 19 : 32) / Math.max(0.85, renderScale));
+    const upperBodyPx = Math.max(12, Math.min(18, Math.round((portrait ? 14.5 : 18) / Math.max(0.85, renderScale))));
+    const lowerBodyPx = Math.max(12, Math.min(17, Math.round((portrait ? 14 : 17.5) / Math.max(0.85, renderScale))));
+    const headingPx = Math.round((portrait ? 22 : 46) / Math.max(0.85, renderScale));
+    const msgHeadingPx = Math.round((portrait ? 17 : 32) / Math.max(0.85, renderScale));
 
     return {
       key: pl.key,
@@ -340,8 +340,8 @@ export function getWallBayGeometries(metrics: TunnelMetrics): WallBayGeometry[] 
       depthFrac,
       upperWidthPx,
       lowerWidthPx,
-      upperY: portrait ? 105 : 108,
-      lowerY: portrait ? -125 : -136,
+      upperY: portrait ? 78 : 108,
+      lowerY: portrait ? -86 : -136,
       upperBodyPx,
       lowerBodyPx,
       headingPx,
@@ -357,6 +357,212 @@ export const GRAFFITI_WINDOWS = [
   { start: 0.002, end: 0.045 },
   { start: 0.015, end: 0.068 },
 ] as const;
+
+export interface MobileCameraStation {
+  key: "entrance" | TunnelStationKey;
+  wallSide: -1 | 0 | 1; // -1 left wall, 1 right wall, 0 center TV portal
+  depthFrac: number;
+  yaw: number;
+  holdStart: number;
+  holdEnd: number;
+}
+
+/**
+ * Mobile straight-on wall camera stations: each section holds ~60% of its scroll range facing
+ * a flat recessed concrete wall segment straight-on (±90°), then glides smoothly through the
+ * corridor center to the next station without leaving the hallway.
+ */
+export const MOBILE_STATIONS: readonly MobileCameraStation[] = [
+  { key: "about", wallSide: -1, depthFrac: 0.14, yaw: -90, holdStart: 0.035, holdEnd: 0.225 },
+  { key: "mission", wallSide: -1, depthFrac: 0.35, yaw: -90, holdStart: 0.285, holdEnd: 0.44 },
+  { key: "vision", wallSide: 1, depthFrac: 0.5, yaw: 90, holdStart: 0.5, holdEnd: 0.65 },
+  { key: "experience", wallSide: 1, depthFrac: 0.66, yaw: 90, holdStart: 0.71, holdEnd: 0.82 },
+  { key: "tv", wallSide: 0, depthFrac: 0.8, yaw: 0, holdStart: 0.905, holdEnd: 1.0 },
+] as const;
+
+/** Text crossfade windows [inStart, fullStart, fullEnd, outEnd] synced tightly with MOBILE_STATIONS holds. */
+export const MOBILE_CARD_WINDOWS: ReadonlyArray<[number, number, number, number]> = [
+  [0.0, 0.02, 0.215, 0.25],
+  [0.265, 0.285, 0.43, 0.465],
+  [0.48, 0.5, 0.64, 0.675],
+  [0.69, 0.71, 0.81, 0.84],
+];
+
+export interface MobileCameraPose {
+  travel: number;
+  yaw: number;
+  pitch: number;
+  camX: number;
+  camY: number;
+  stationSide: number;
+  stationDepth: number;
+  calmHold: number;
+  panelHalfZ: number;
+  panelHalfY: number;
+}
+
+function easeSmooth01(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+}
+
+function computeMobileWallOffsets(metrics: TunnelMetrics) {
+  const halfFovRad = ((metrics.fovDeg * 0.5) * Math.PI) / 180;
+  const tanHalfY = Math.max(0.15, Math.tan(halfFovRad));
+  const aspect = Math.max(0.35, metrics.roomHalfW / Math.max(1, metrics.roomHalfH));
+  // Cap stand-back distance so the corridor wall fills 100%+ of viewport height with no ceiling/floor edge leaks
+  const maxDistY = (metrics.roomHalfH * 0.86) / tanHalfY;
+  const dist = Math.min(metrics.roomHalfW * 1.5, maxDistY);
+  const camXMag = Math.max(-metrics.roomHalfW * 0.45, Math.min(metrics.roomHalfW * 0.72, dist - metrics.roomHalfW));
+  const visHalfH = dist * tanHalfY;
+  const visHalfW = visHalfH * aspect;
+  const panelHalfY = Math.min(0.84, Math.max(0.55, (visHalfH / Math.max(1, metrics.roomHalfH)) * 1.05));
+  const panelHalfZ = Math.min(0.085, Math.max(0.042, (visHalfW / Math.max(1, metrics.L)) * 1.45));
+  return { camXMag, panelHalfZ, panelHalfY };
+}
+
+export function sampleMobileCamera(
+  p: number,
+  metrics: TunnelMetrics,
+  reduceMotion = false,
+): MobileCameraPose {
+  const clamped = Math.max(0, Math.min(1, p));
+  const { camXMag, panelHalfZ, panelHalfY } = computeMobileWallOffsets(metrics);
+  const camXFor = (side: -1 | 0 | 1) => (side === 0 ? 0 : -side * camXMag);
+  // camera.position.z = P - travel -> travel = P + d * L places camera straight-on in front of wall depth d
+  const travelFor = (st: MobileCameraStation) =>
+    st.wallSide === 0 ? metrics.L : metrics.P + st.depthFrac * metrics.L;
+
+  const first = MOBILE_STATIONS[0]!;
+  // Hero burst -> Entrance turn-in (0 .. first.holdStart)
+  if (clamped < first.holdStart) {
+    if (reduceMotion) {
+      return {
+        travel: travelFor(first),
+        yaw: first.yaw,
+        pitch: 0,
+        camX: camXFor(first.wallSide),
+        camY: 0,
+        stationSide: first.wallSide,
+        stationDepth: first.depthFrac,
+        calmHold: 1,
+        panelHalfZ,
+        panelHalfY,
+      };
+    }
+    const e = easeSmooth01(clamped / Math.max(1e-5, first.holdStart));
+    const startTravel = metrics.P * 0.6;
+    const endTravel = travelFor(first);
+    return {
+      travel: startTravel + (endTravel - startTravel) * e,
+      yaw: -36 + (first.yaw + 36) * e,
+      pitch: 0,
+      camX: camXFor(first.wallSide) * e,
+      camY: 0,
+      stationSide: first.wallSide,
+      stationDepth: first.depthFrac,
+      calmHold: 0.4 + 0.6 * e,
+      panelHalfZ,
+      panelHalfY,
+    };
+  }
+
+  for (let i = 0; i < MOBILE_STATIONS.length; i += 1) {
+    const st = MOBILE_STATIONS[i]!;
+    if (clamped <= st.holdEnd) {
+      return {
+        travel: travelFor(st),
+        yaw: st.yaw,
+        pitch: 0,
+        camX: camXFor(st.wallSide),
+        camY: 0,
+        stationSide: st.wallSide,
+        stationDepth: st.depthFrac,
+        calmHold: st.wallSide === 0 ? 0 : 1,
+        panelHalfZ,
+        panelHalfY,
+      };
+    }
+
+    const next = MOBILE_STATIONS[i + 1];
+    if (next && clamped < next.holdStart) {
+      const span = Math.max(1e-5, next.holdStart - st.holdEnd);
+      const u = (clamped - st.holdEnd) / span;
+
+      if (reduceMotion) {
+        const pick = u < 0.5 ? st : next;
+        return {
+          travel: travelFor(pick),
+          yaw: pick.yaw,
+          pitch: 0,
+          camX: camXFor(pick.wallSide),
+          camY: 0,
+          stationSide: pick.wallSide,
+          stationDepth: pick.depthFrac,
+          calmHold: pick.wallSide === 0 ? 0 : 1,
+          panelHalfZ,
+          panelHalfY,
+        };
+      }
+
+      const travelStart = travelFor(st);
+      const travelEnd = travelFor(next);
+      const travel = travelStart + (travelEnd - travelStart) * easeSmooth01(u);
+      const xA = camXFor(st.wallSide);
+      const xB = camXFor(next.wallSide);
+
+      let yaw = 0;
+      let camX = 0;
+      if (next.wallSide === 0) {
+        const e = easeSmooth01(u);
+        yaw = st.yaw * (1 - e);
+        camX = xA * (1 - e);
+      } else if (u < 0.45) {
+        const e = easeSmooth01(u / 0.45);
+        yaw = st.yaw * (1 - e);
+        camX = xA * (1 - e);
+      } else if (u <= 0.55) {
+        yaw = 0;
+        camX = 0;
+      } else {
+        const e = easeSmooth01((u - 0.55) / 0.45);
+        yaw = next.yaw * e;
+        camX = xB * e;
+      }
+
+      const exitCalm = st.wallSide !== 0 && u < 0.18 ? 1 - easeSmooth01(u / 0.18) : 0;
+      const enterCalm = next.wallSide !== 0 && u > 0.82 ? easeSmooth01((u - 0.82) / 0.18) : 0;
+      const useNext = u >= 0.5 && next.wallSide !== 0;
+
+      return {
+        travel,
+        yaw,
+        pitch: 0,
+        camX,
+        camY: 0,
+        stationSide: useNext ? next.wallSide : st.wallSide,
+        stationDepth: useNext ? next.depthFrac : st.depthFrac,
+        calmHold: Math.max(exitCalm, enterCalm),
+        panelHalfZ,
+        panelHalfY,
+      };
+    }
+  }
+
+  const last = MOBILE_STATIONS[MOBILE_STATIONS.length - 1]!;
+  return {
+    travel: travelFor(last),
+    yaw: last.yaw,
+    pitch: 0,
+    camX: camXFor(last.wallSide),
+    camY: 0,
+    stationSide: last.wallSide,
+    stationDepth: last.depthFrac,
+    calmHold: 0,
+    panelHalfZ,
+    panelHalfY,
+  };
+}
 
 // CRT power-on beats (scroll-linked & fully reversible)
 export const CRT_BEATS = {

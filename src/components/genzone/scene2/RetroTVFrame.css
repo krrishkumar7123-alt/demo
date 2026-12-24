@@ -1017,6 +1017,12 @@
     font-size: 3.67vw;
   }
 
+  .s2-mobile-tv-slot .s2tv-wrapper.s2tv-neon {
+    width: 100%;
+    max-width: 100%;
+    font-size: clamp(10.2px, 3.15vw, 15px);
+  }
+
   .s2tv-rgb-stage {
     padding-bottom: 0.6em;
   }

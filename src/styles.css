@@ -135,6 +135,21 @@
 @keyframes floaty { 50% { transform: translateY(-18px) rotate(6deg); } }
 @utility animate-floaty { animation: floaty 7s ease-in-out infinite; }
 
+@media (max-width: 767px), (pointer: coarse) {
+  .grain::after {
+    display: none;
+  }
+
+  /* Skip offscreen style/layout/Layerize work below Events on mobile while preserving exact layout bounds for Nav scroll-spy */
+  #gallery,
+  #panel,
+  #feedback,
+  footer {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 950px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }

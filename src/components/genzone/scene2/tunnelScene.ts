@@ -70,6 +70,13 @@ const WALL_FRAG = /* glsl */ `
   uniform float uTunnelAlpha;
   uniform float uProgress;
   uniform float uLowEnd;
+  uniform float uLowDetail;
+  uniform float uMobileFlat;
+  uniform float uMobileStationSide;
+  uniform float uMobileStationDepth;
+  uniform float uMobileCalmHold;
+  uniform float uMobilePanelHalfZ;
+  uniform float uMobilePanelHalfY;
 
   varying vec3 vWorldPos;
   varying vec2 vUv;
@@ -99,15 +106,32 @@ const WALL_FRAG = /* glsl */ `
     float isFloor = step(2.5, vWallId) * step(vWallId, 3.5);
     float isBack = step(3.5, vWallId);
 
-    vec3 wallTex = texture2D(uWallTex, isBack > 0.5 ? vec2(u * 2.0, vUv.y * 1.4) : vec2(d * 8.0, (ny * 0.5 + 0.5) * 1.5)).rgb;
-    vec3 floorTex = texture2D(uFloorTex, vec2(nx * 1.5, d * 9.0)).rgb;
-    vec3 ceilTex = texture2D(uCeilTex, vec2(nx * 1.5 + 0.5, d * 8.5)).rgb;
-
-    vec3 baseCol = wallTex * (isLeft + isRight + isBack) + ceilTex * isCeil + floorTex * isFloor;
+    vec3 baseCol;
+    if (isCeil > 0.5) {
+      baseCol = texture2D(uCeilTex, vec2(nx * 1.5 + 0.5, d * 8.5)).rgb;
+    } else if (isFloor > 0.5) {
+      baseCol = texture2D(uFloorTex, vec2(nx * 1.5, d * 9.0)).rgb;
+    } else {
+      baseCol = texture2D(uWallTex, isBack > 0.5 ? vec2(u * 2.0, vUv.y * 1.4) : vec2(d * 8.0, (ny * 0.5 + 0.5) * 1.5)).rgb;
+    }
 
     float edgeDist = min(u, 1.0 - u);
     float ao = 0.42 + 0.58 * smoothstep(0.0, 0.24, edgeDist);
     float baseAmbient = mix(0.56, 0.26, isCeil) * ao;
+
+    float sDz = 0.0;
+    float sNy = 0.0;
+    float calmZone = 0.0;
+    float holdW = 0.0;
+    if (uMobileFlat > 0.5 && uMobileCalmHold > 0.005) {
+      float isTargetWall = (uMobileStationSide < -0.5) ? isLeft : (uMobileStationSide > 0.5 ? isRight : 0.0);
+      if (isTargetWall > 0.5) {
+        sDz = (d - uMobileStationDepth) / max(0.012, uMobilePanelHalfZ);
+        sNy = ny / max(0.2, uMobilePanelHalfY);
+        calmZone = (1.0 - smoothstep(0.75, 1.35, abs(sDz))) * (1.0 - smoothstep(0.8, 1.25, abs(sNy)));
+        holdW = uMobileCalmHold * calmZone;
+      }
+    }
 
     vec3 GOLD = vec3(1.0, 0.72, 0.38);
     vec3 AMBER = vec3(0.92, 0.54, 0.22);
@@ -124,25 +148,24 @@ const WALL_FRAG = /* glsl */ `
     vec3 light = vec3(0.09, 0.085, 0.095);
     light += GOLD * lamps * (0.28 + 0.38 * isFloor + 0.18 * (isLeft + isRight));
 
-    // Left matte plaster wall: subtle edge glow behind gold/cyan/magenta fluid murals
-    float lGold = pool(d, 0.09, 0.12, ny, -0.2, 0.65);
-    float lCyan = pool(d, 0.34, 0.14, ny, -0.35, 0.6);
-    float lPink = pool(d, 0.68, 0.16, ny, -0.15, 0.65);
-    light += isLeft * (GOLD * lGold * 0.48 + CYAN * lCyan * 0.42 + MAGENTA * lPink * 0.38);
+    if (isLeft > 0.5) {
+      float lGold = pool(d, 0.09, 0.14, ny, -0.18, 0.68);
+      float lCyan = pool(d, 0.34, 0.16, ny, -0.25, 0.65);
+      float lPink = pool(d, 0.62, 0.18, ny, -0.15, 0.68);
+      float lFarGold = pool(d, 0.84, 0.16, ny, -0.2, 0.65);
+      light += GOLD * (lGold * 0.58 + lFarGold * 0.42) + CYAN * lCyan * 0.52 + MAGENTA * lPink * 0.48;
+    } else if (isRight > 0.5) {
+      float rGold = pool(d, 0.16, 0.15, ny, -0.18, 0.65);
+      float rCyan = pool(d, 0.46, 0.17, ny, -0.05, 0.65);
+      float rPink = pool(d, 0.72, 0.17, ny, -0.12, 0.65);
+      light += CYAN * rCyan * 0.54 + MAGENTA * rPink * 0.5 + GOLD * rGold * 0.44;
+    } else if (isCeil > 0.5) {
+      light += GOLD * lamps * 0.34;
+    }
 
-    // Right wall: crisp cool-cyan slate sheen & deep portal edge warmth
-    float rCyan = pool(d, 0.48, 0.16, ny, 0.0, 0.62);
-    float rPink = pool(d, 0.74, 0.16, ny, -0.1, 0.62);
-    float rGold = pool(d, 0.18, 0.14, ny, -0.2, 0.62);
-    light += isRight * (CYAN * rCyan * 0.44 + MAGENTA * rPink * 0.42 + GOLD * rGold * 0.34);
-
-    // Ceiling subtle track warmth
-    light += isCeil * (GOLD * lamps * 0.34);
-
-    // Mirror-sheen dark architectural floor reflections (warm doorway U-portal + left/right wall fluid reflections)
-    if (isFloor > 0.5) {
+    // Mirror-sheen floor reflections on desktop tier only (mobile skips reflection shader cost)
+    if (isFloor > 0.5 && uLowEnd < 0.5) {
       float floorSheen = 0.78 + 0.72 * pow(max(0.0, 1.0 - abs(nx)), 1.45);
-      // Signature warm-amber vertical cove reflections from doorway portal frame at back
       float portalLeft = exp(-pow((nx + 0.54) / 0.12, 2.0)) * smoothstep(0.55, 0.98, d);
       float portalRight = exp(-pow((nx - 0.54) / 0.12, 2.0)) * smoothstep(0.55, 0.98, d);
       float fPortal = pool(d, 0.91, 0.18, nx, 0.0, 0.56);
@@ -157,7 +180,6 @@ const WALL_FRAG = /* glsl */ `
       ) * floorSheen;
     }
 
-    // Back wall framing portal ambient glow + magenta wisp
     if (isBack > 0.5) {
       float bGold = exp(-((nx * nx) / 0.65 + (ny * ny) / 0.65));
       float bPink = exp(-(((nx - 0.52) * (nx - 0.52)) / 0.28 + ((ny - 0.12) * (ny - 0.12)) / 0.36));
@@ -167,9 +189,24 @@ const WALL_FRAG = /* glsl */ `
     vec3 col = baseCol * (baseAmbient + light * 1.55);
     col += light * (isFloor > 0.5 ? 0.24 : 0.095);
 
+    // Keep rich colorful wall lights/aurora on mobile calm stations while guaranteeing >= 4.5:1 text contrast
+    if (holdW > 0.005) {
+      float topLit = 0.94 + 0.14 * smoothstep(-0.75, 0.75, sNy);
+      vec3 calmTint = (col * 0.58 + vec3(0.055, 0.052, 0.064) + baseCol * 0.12) * topLit;
+      col = mix(col, calmTint, holdW);
+      float horizSeam = smoothstep(0.025, 0.0, abs(abs(sNy) - 0.96));
+      float horizBevel = mix(-0.025, 0.022, step(0.0, -sNy));
+      float outerZSeam = smoothstep(0.055, 0.0, abs(abs(sDz) - 0.98));
+      col += (horizSeam * horizBevel - outerZSeam * 0.018) * uMobileCalmHold;
+      if (uLowDetail < 0.5) {
+        float wallGrain = (hash12(floor(vec2(d * 2200.0, ny * 900.0))) - 0.5) * 0.028;
+        col += wallGrain * calmZone;
+      }
+    }
+
     float haze = smoothstep(0.55, 1.0, d) * 0.14;
     col = mix(col, vec3(0.08, 0.075, 0.085) + GOLD * 0.04, haze);
-    if (uLowEnd < 0.5) {
+    if (uLowEnd < 0.5 && uLowDetail < 0.5) {
       float g = (hash12(floor(gl_FragCoord.xy) + floor(mod(uTime, 120.0) * 10.0)) - 0.5) * 0.024;
       col += g;
     }
@@ -250,10 +287,13 @@ const DECAL_VERT = /* glsl */ `
 
   varying vec2 vUv;
   varying float vDepth;
+  varying float vWorldDepth;
+  varying float vWallMode;
 
   void main() {
     vUv = uv;
     vDepth = uDepthFrac;
+    vWallMode = uWallMode;
     float w = uSizeW * uHalfH;
     float h = uSizeH * uHalfH;
     float zBase = -uDepthFrac * uLength;
@@ -271,6 +311,7 @@ const DECAL_VERT = /* glsl */ `
       wp = vec3(uCenterX * uHalfW + position.x * w, uCenterY * uHalfH + position.y * h, zBase + uInsetPx);
     }
 
+    vWorldDepth = -wp.z / max(1.0, uLength);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(wp, 1.0);
   }
 `;
@@ -284,9 +325,15 @@ const DECAL_FRAG = /* glsl */ `
   uniform float uTunnelAlpha;
   uniform float uProgress;
   uniform float uKeepLate;
+  uniform float uMobileFlat;
+  uniform float uMobileStationSide;
+  uniform float uMobileStationDepth;
+  uniform float uMobileCalmHold;
 
   varying vec2 vUv;
   varying float vDepth;
+  varying float vWorldDepth;
+  varying float vWallMode;
 
   void main() {
     vec4 tex = texture2D(uTex, vUv);
@@ -297,9 +344,22 @@ const DECAL_FRAG = /* glsl */ `
     float approachDim = mix(1.0, dimFloor, smoothstep(dimStart, 0.94, uProgress));
     float farFog = 1.0 - smoothstep(0.92, 1.05, vDepth) * 0.14;
 
-    float gain = mix(uBrightness, uBrightness * 1.18, uEmissive);
+    float decalCalm = 1.0;
+    if (uMobileFlat > 0.5 && uMobileCalmHold > 0.005) {
+      float onSide =
+        ((uMobileStationSide < -0.5 && vWallMode < 0.5) ||
+         (uMobileStationSide > 0.5 && vWallMode > 0.5 && vWallMode < 1.5)) ? 1.0 : 0.0;
+      if (onSide > 0.5) {
+        float distZ = abs(vWorldDepth - uMobileStationDepth);
+        float zone = 1.0 - smoothstep(0.05, 0.15, distZ);
+        // Preserve vibrant aurora swirls behind carved mobile text at a controlled readable brightness
+        decalCalm = mix(1.0, 0.48, zone * uMobileCalmHold);
+      }
+    }
+
+    float gain = mix(uBrightness, uBrightness * 1.18, uEmissive) * decalCalm;
     vec3 col = tex.rgb * gain * approachDim * farFog;
-    float a = clamp(tex.a * uTunnelAlpha * approachDim, 0.0, 1.0);
+    float a = clamp(tex.a * uTunnelAlpha * approachDim * decalCalm, 0.0, 1.0);
     if (a < 0.01) discard;
     gl_FragColor = vec4(col * a, a);
   }
@@ -373,14 +433,19 @@ function mulberry32(seed: number) {
   };
 }
 
-function makeTexture(gl: OGLRenderingContext, canvas: HTMLCanvasElement, repeat = false): Texture {
+function makeTexture(
+  gl: OGLRenderingContext,
+  canvas: HTMLCanvasElement,
+  repeat = false,
+  lowEnd = false,
+): Texture {
   return new Texture(gl, {
     image: canvas,
     wrapS: repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE,
     wrapT: repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE,
-    minFilter: gl.LINEAR_MIPMAP_LINEAR,
+    minFilter: lowEnd ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR,
     magFilter: gl.LINEAR,
-    generateMipmaps: true,
+    generateMipmaps: !lowEnd,
     premultiplyAlpha: false,
   });
 }
@@ -514,6 +579,7 @@ export interface TunnelRenderHandle {
     tunnelAlpha: number,
     dpr: number,
   ) => void;
+  setLowDetail: (low: boolean) => void;
   dispose: () => void;
 }
 
@@ -526,22 +592,55 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
   const geometries: Geometry[] = [];
 
   const regTex = (canvas: HTMLCanvasElement, repeat = false) => {
-    const t = makeTexture(gl, canvas, repeat);
+    const t = makeTexture(gl, canvas, repeat, lowEnd);
     textures.push(t);
     return t;
   };
 
-  // Matte gallery corridor base textures
-  const wallTex = regTex(createBrickConcreteCanvas(), true);
-  const floorTex = regTex(createConcreteFloorCanvas(), true);
-  const ceilTex = regTex(createIndustrialCeilingCanvas(), true);
+  // Matte gallery corridor base textures (half-res + fast noise on mobile lowEnd)
+  const wallTex = regTex(createBrickConcreteCanvas(lowEnd), true);
+  const floorTex = regTex(createConcreteFloorCanvas(lowEnd), true);
+  const ceilTex = regTex(createIndustrialCeilingCanvas(lowEnd), true);
 
   // Gallery architectural murals, fluid edge swirls, diagonal slate bands, track spotlights & back portal
-  const fluidGoldLeftTex = regTex(createFluidSwirlMuralCanvas("gold_cyan_pink"));
-  const fluidPinkRightTex = regTex(createFluidSwirlMuralCanvas("pink_cyan_gold"));
-  const heroGalleryTex = regTex(createGenZoneGalleryHeroCanvas());
+  const fluidGoldLeftTex = regTex(createFluidSwirlMuralCanvas("gold_cyan_pink", lowEnd));
+  const fluidPinkRightTex = regTex(createFluidSwirlMuralCanvas("pink_cyan_gold", lowEnd));
+  const heroGalleryTex = regTex(createGenZoneGalleryHeroCanvas(lowEnd));
   const rightBandsTex = regTex(createRightAngledBandsCanvas());
   const globeTex = regTex(createGlobePosterCanvas());
+  // Replace wireframe globe with circularly-cropped GenZone logo (/favicon.png) once loaded
+  if (typeof Image !== "undefined") {
+    const logoImg = new Image();
+    logoImg.crossOrigin = "anonymous";
+    logoImg.decoding = "async";
+    logoImg.onload = () => {
+      try {
+        const size = lowEnd ? 192 : 256;
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext("2d");
+        if (!ctx) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(size * 0.5, size * 0.5, size * 0.46, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(logoImg, 0, 0, size, size);
+        ctx.restore();
+        // Subtle crisp circular ring around logo
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+        ctx.lineWidth = Math.max(2, size * 0.015);
+        ctx.beginPath();
+        ctx.arc(size * 0.5, size * 0.5, size * 0.46, 0, Math.PI * 2);
+        ctx.stroke();
+        globeTex.image = c;
+        globeTex.needsUpdate = true;
+      } catch {
+        // ignore if canvas blocked
+      }
+    };
+    logoImg.src = "/favicon.png";
+  }
   const spotTex = regTex(createTrackSpotLightCanvas());
   const portalFrameTex = regTex(createPortalDoorwayFrameCanvas());
 
@@ -562,6 +661,13 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
       uTunnelAlpha: { value: 0 },
       uProgress: { value: 0 },
       uLowEnd: { value: lowEnd ? 1 : 0 },
+      uLowDetail: { value: 0 },
+      uMobileFlat: { value: 0 },
+      uMobileStationSide: { value: 0 },
+      uMobileStationDepth: { value: 0.085 },
+      uMobileCalmHold: { value: 0 },
+      uMobilePanelHalfZ: { value: 0.042 },
+      uMobilePanelHalfY: { value: 0.64 },
     },
     transparent: true,
     depthTest: true,
@@ -586,11 +692,12 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
       uTunnelAlpha: { value: 0 },
       uProgress: { value: 0 },
     },
-    transparent: false,
+    transparent: true,
     depthTest: true,
     depthWrite: true,
     cullFace: false,
   });
+  beamProgram.setBlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const beamMesh = new Mesh(gl, { geometry: beamGeo, program: beamProgram });
   beamMesh.frustumCulled = false;
   beamMesh.renderOrder = 1;
@@ -602,28 +709,30 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
   // Clean architectural placement framing each DOM Pillar + Panel Message bay inside perimeter fluid waves
   const props: PropPlacement[] = [
     // --- ENTRANCE GALLERY MURAL ACCENTS (Left & Right) ---
-    { tex: globeTex, wallMode: 0, depthFrac: 0.024, centerY: 0.72, sizeW: 0.22, sizeH: 0.26, insetPx: 8, brightness: 0.92, order: 2 },
-    { tex: fluidGoldLeftTex, wallMode: 0, depthFrac: 0.055, centerY: -0.04, sizeW: 1.45, sizeH: 1.9, insetPx: 4, brightness: 0.95, order: 2 },
+    { tex: globeTex, wallMode: 0, depthFrac: 0.024, centerY: 0.72, sizeW: 0.28, sizeH: 0.28, insetPx: 8, brightness: 1.0, order: 2 },
+    { tex: fluidGoldLeftTex, wallMode: 0, depthFrac: 0.055, centerY: -0.04, sizeW: 1.45, sizeH: 1.9, insetPx: 4, brightness: 1.02, order: 2 },
     { tex: rightBandsTex, wallMode: 1, depthFrac: 0.06, centerY: -0.1, sizeW: 0.95, sizeH: 1.1, insetPx: 4, brightness: 0.92, order: 2 },
+    { tex: fluidGoldLeftTex, wallMode: 1, depthFrac: 0.14, centerY: -0.04, sizeW: 1.55, sizeH: 1.88, insetPx: 4, brightness: 0.98, order: 2 },
 
     // --- BAY 1 (LEFT d=0.14): Perimeter fluid swirl framing 01 ABOUT + FACULTY MESSAGE ---
-    { tex: fluidGoldLeftTex, wallMode: 0, depthFrac: 0.14, centerY: -0.02, sizeW: 1.65, sizeH: 1.92, insetPx: 4, brightness: 0.96, order: 2 },
+    { tex: fluidGoldLeftTex, wallMode: 0, depthFrac: 0.14, centerY: -0.02, sizeW: 1.55, sizeH: 1.88, insetPx: 4, brightness: 1.02, order: 2 },
 
-    // --- GALLERY HERO MURAL BETWEEN BAY 1 & BAY 2 (compact so it never touches Bay 2 "OUR MISSION") ---
-    { tex: heroGalleryTex, wallMode: 0, depthFrac: 0.242, centerY: 0.0, sizeW: 0.94, sizeH: 1.06, insetPx: 6, brightness: 1.0, order: 2 },
+    // --- GALLERY HERO MURAL BETWEEN BAY 1 & BAY 2 (compact & centered in gap so it never touches ABOUT or MISSION) ---
+    { tex: heroGalleryTex, wallMode: 0, depthFrac: 0.242, centerY: 0.0, sizeW: 0.54, sizeH: 0.68, insetPx: 6, brightness: 1.0, order: 2 },
 
-    // --- BAY 2 (LEFT d=0.325): Perimeter fluid swirl framing 02 MISSION + PRESIDENT MESSAGE ---
-    { tex: fluidPinkRightTex, wallMode: 0, depthFrac: 0.325, centerY: -0.02, sizeW: 1.65, sizeH: 1.92, insetPx: 4, brightness: 0.96, order: 2 },
+    // --- BAY 2 (LEFT d=0.40): Perimeter fluid swirl framing 02 MISSION + PRESIDENT MESSAGE ---
+    { tex: fluidPinkRightTex, wallMode: 0, depthFrac: 0.40, centerY: -0.02, sizeW: 1.6, sizeH: 1.9, insetPx: 4, brightness: 1.02, order: 2 },
 
     // --- LEFT WALL FAR TRANSITION (diagonal subtle fluid waves leading to portal) ---
-    { tex: fluidGoldLeftTex, wallMode: 0, depthFrac: 0.56, centerY: -0.08, sizeW: 1.75, sizeH: 1.86, insetPx: 4, brightness: 0.84, order: 2 },
-    { tex: fluidPinkRightTex, wallMode: 0, depthFrac: 0.80, centerY: -0.1, sizeW: 1.65, sizeH: 1.82, insetPx: 4, brightness: 0.78, order: 2 },
+    { tex: fluidGoldLeftTex, wallMode: 0, depthFrac: 0.62, centerY: -0.08, sizeW: 1.7, sizeH: 1.84, insetPx: 4, brightness: 0.92, order: 2 },
+    { tex: fluidPinkRightTex, wallMode: 0, depthFrac: 0.82, centerY: -0.1, sizeW: 1.65, sizeH: 1.82, insetPx: 4, brightness: 0.86, order: 2 },
 
     // --- RIGHT WALL SLATE BANDS & BAY 3 / BAY 4 FLUID FRAMES ---
     { tex: rightBandsTex, wallMode: 1, depthFrac: 0.26, centerY: 0.0, sizeW: 1.15, sizeH: 1.25, insetPx: 4, brightness: 0.9, order: 2 },
-    { tex: globeTex, wallMode: 1, depthFrac: 0.39, centerY: 0.72, sizeW: 0.2, sizeH: 0.24, insetPx: 8, brightness: 0.88, order: 2 },
-    { tex: fluidPinkRightTex, wallMode: 1, depthFrac: 0.505, centerY: -0.02, sizeW: 1.65, sizeH: 1.92, insetPx: 4, brightness: 0.96, order: 2 },
-    { tex: fluidGoldLeftTex, wallMode: 1, depthFrac: 0.655, centerY: -0.02, sizeW: 1.65, sizeH: 1.92, insetPx: 4, brightness: 0.96, order: 2 },
+    { tex: fluidPinkRightTex, wallMode: 1, depthFrac: 0.34, centerY: -0.04, sizeW: 1.55, sizeH: 1.88, insetPx: 4, brightness: 0.98, order: 2 },
+    { tex: globeTex, wallMode: 1, depthFrac: 0.39, centerY: 0.72, sizeW: 0.26, sizeH: 0.26, insetPx: 8, brightness: 0.96, order: 2 },
+    { tex: fluidPinkRightTex, wallMode: 1, depthFrac: 0.56, centerY: -0.02, sizeW: 1.6, sizeH: 1.9, insetPx: 4, brightness: 1.02, order: 2 },
+    { tex: fluidGoldLeftTex, wallMode: 1, depthFrac: 0.76, centerY: -0.02, sizeW: 1.55, sizeH: 1.88, insetPx: 4, brightness: 1.02, order: 2 },
     { tex: rightBandsTex, wallMode: 1, depthFrac: 0.84, centerY: -0.06, sizeW: 1.15, sizeH: 1.3, insetPx: 4, brightness: 0.88, keepLate: 1, order: 2 },
 
     // --- CEILING TRACK SPOTLIGHTS ---
@@ -636,69 +745,93 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
     { tex: portalFrameTex, wallMode: 3, depthFrac: 0.985, centerX: 0, centerY: -0.02, sizeW: 1.78, sizeH: 1.88, insetPx: 14, emissive: 1, brightness: 1.18, keepLate: 1, order: 3 },
   ];
 
-  const decalPrograms: Program[] = [];
-  for (const prop of props) {
-    // Omit translucent overhead spotlight cone quads on mobile/low-end so no horizontal halo bars ghost the ceiling
-    if (lowEnd && prop.tex === spotTex) continue;
-    const prog = new Program(gl, {
-      vertex: DECAL_VERT,
-      fragment: DECAL_FRAG,
-      uniforms: {
-        uTex: { value: prop.tex },
-        uWallMode: { value: prop.wallMode },
-        uHalfW: { value: 640 },
-        uHalfH: { value: 380 },
-        uLength: { value: 4600 },
-        uDepthFrac: { value: prop.depthFrac },
-        uCenterX: { value: prop.centerX ?? 0 },
-        uCenterY: { value: prop.centerY },
-        uSizeW: { value: prop.sizeW },
-        uSizeH: { value: prop.sizeH },
-        uInsetPx: { value: prop.insetPx ?? 10 },
-        uEmissive: { value: prop.emissive ?? 0 },
-        uBrightness: { value: prop.brightness ?? 0.9 },
-        uTunnelAlpha: { value: 0 },
-        uProgress: { value: 0 },
-        uKeepLate: { value: prop.keepLate ?? 0 },
-      },
-      transparent: true,
-      depthTest: true,
-      depthWrite: false,
-      cullFace: false,
-    });
-    prog.setBlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    decalPrograms.push(prog);
-    const mesh = new Mesh(gl, { geometry: quadGeo, program: prog });
-    mesh.frustumCulled = false;
-    mesh.renderOrder = prop.order ?? 3;
-    mesh.setParent(scene);
-  }
-
-  const dustCount = lowEnd ? 220 : 440;
-  const dustGeo = buildDustGeometry(gl, dustCount);
-  geometries.push(dustGeo);
-  const dustProgram = new Program(gl, {
-    vertex: DUST_VERT,
-    fragment: DUST_FRAG,
+  // Single shared decal shader program updated per-mesh via onBeforeRender (eliminates 14x duplicate GLSL compiles!)
+  const sharedDecalProgram = new Program(gl, {
+    vertex: DECAL_VERT,
+    fragment: DECAL_FRAG,
     uniforms: {
+      uTex: { value: portalFrameTex },
+      uWallMode: { value: 3 },
       uHalfW: { value: 640 },
       uHalfH: { value: 380 },
       uLength: { value: 4600 },
-      uTime: { value: 0 },
-      uDpr: { value: 1 },
+      uDepthFrac: { value: 0.5 },
+      uCenterX: { value: 0 },
+      uCenterY: { value: 0 },
+      uSizeW: { value: 1 },
+      uSizeH: { value: 1 },
+      uInsetPx: { value: 10 },
+      uEmissive: { value: 0 },
+      uBrightness: { value: 0.9 },
       uTunnelAlpha: { value: 0 },
       uProgress: { value: 0 },
+      uKeepLate: { value: 0 },
+      uMobileFlat: { value: 0 },
+      uMobileStationSide: { value: 0 },
+      uMobileStationDepth: { value: 0.085 },
+      uMobileCalmHold: { value: 0 },
     },
     transparent: true,
     depthTest: true,
     depthWrite: false,
+    cullFace: false,
   });
-  dustProgram.setBlendFunc(gl.ONE, gl.ONE);
-  const dustMesh = new Mesh(gl, { mode: gl.POINTS, geometry: dustGeo, program: dustProgram });
-  dustMesh.frustumCulled = false;
-  dustMesh.renderOrder = 5;
-  dustMesh.visible = SCENE1_AIR_DUST_ENABLED;
-  dustMesh.setParent(scene);
+  sharedDecalProgram.setBlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+  const decalItems: Array<{ mesh: Mesh; prop: PropPlacement; keepLate: boolean }> = [];
+  for (const prop of props) {
+    // Omit translucent overhead spotlight cone quads on mobile/low-end so no horizontal halo bars ghost the ceiling
+    if (lowEnd && prop.tex === spotTex) continue;
+    const mesh = new Mesh(gl, { geometry: quadGeo, program: sharedDecalProgram });
+    mesh.frustumCulled = false;
+    mesh.renderOrder = prop.order ?? 3;
+    mesh.onBeforeRender(() => {
+      const u = sharedDecalProgram.uniforms;
+      u["uTex"]!.value = prop.tex;
+      u["uWallMode"]!.value = prop.wallMode;
+      u["uDepthFrac"]!.value = prop.depthFrac;
+      u["uCenterX"]!.value = prop.centerX ?? 0;
+      u["uCenterY"]!.value = prop.centerY;
+      u["uSizeW"]!.value = prop.sizeW;
+      u["uSizeH"]!.value = prop.sizeH;
+      u["uInsetPx"]!.value = prop.insetPx ?? 10;
+      u["uEmissive"]!.value = prop.emissive ?? 0;
+      u["uBrightness"]!.value = prop.brightness ?? 0.9;
+      u["uKeepLate"]!.value = prop.keepLate ?? 0;
+    });
+    mesh.setParent(scene);
+    decalItems.push({ mesh, prop, keepLate: (prop.keepLate ?? 0) > 0.5 });
+  }
+
+  let lowDetailMode = false;
+
+  let dustProgram: Program | null = null;
+  if (SCENE1_AIR_DUST_ENABLED) {
+    const dustCount = lowEnd ? 220 : 440;
+    const dustGeo = buildDustGeometry(gl, dustCount);
+    geometries.push(dustGeo);
+    dustProgram = new Program(gl, {
+      vertex: DUST_VERT,
+      fragment: DUST_FRAG,
+      uniforms: {
+        uHalfW: { value: 640 },
+        uHalfH: { value: 380 },
+        uLength: { value: 4600 },
+        uTime: { value: 0 },
+        uDpr: { value: 1 },
+        uTunnelAlpha: { value: 0 },
+        uProgress: { value: 0 },
+      },
+      transparent: true,
+      depthTest: true,
+      depthWrite: false,
+    });
+    dustProgram.setBlendFunc(gl.ONE, gl.ONE);
+    const dustMesh = new Mesh(gl, { mode: gl.POINTS, geometry: dustGeo, program: dustProgram });
+    dustMesh.frustumCulled = false;
+    dustMesh.renderOrder = 5;
+    dustMesh.setParent(scene);
+  }
 
   let lastFov = 0;
   let lastAspect = 0;
@@ -725,13 +858,20 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
       camera.position.set(state.camX, state.camY, state.P - state.travel);
       camera.rotation.set(state.pitch * DEG2RAD, -state.yaw * DEG2RAD, 0);
 
+      wallProgram.transparent = tunnelAlpha < 0.998;
       wallProgram.uniforms["uHalfW"]!.value = state.roomHalfW;
       wallProgram.uniforms["uHalfH"]!.value = state.roomHalfH;
       wallProgram.uniforms["uLength"]!.value = state.L;
-      wallProgram.uniforms["uZStart"]!.value = state.P * 0.45;
+      wallProgram.uniforms["uZStart"]!.value = state.mobileFlat ? Math.max(state.P * 0.72, 460) : state.P * 0.45;
       wallProgram.uniforms["uTime"]!.value = tSec;
       wallProgram.uniforms["uTunnelAlpha"]!.value = tunnelAlpha;
       wallProgram.uniforms["uProgress"]!.value = state.p;
+      wallProgram.uniforms["uMobileFlat"]!.value = state.mobileFlat ? 1 : 0;
+      wallProgram.uniforms["uMobileStationSide"]!.value = state.mobileStationSide;
+      wallProgram.uniforms["uMobileStationDepth"]!.value = state.mobileStationDepth;
+      wallProgram.uniforms["uMobileCalmHold"]!.value = state.mobileCalmHold;
+      wallProgram.uniforms["uMobilePanelHalfZ"]!.value = state.mobilePanelHalfZ;
+      wallProgram.uniforms["uMobilePanelHalfY"]!.value = state.mobilePanelHalfY;
 
       beamProgram.uniforms["uHalfW"]!.value = state.roomHalfW;
       beamProgram.uniforms["uHalfH"]!.value = state.roomHalfH;
@@ -739,23 +879,61 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
       beamProgram.uniforms["uTunnelAlpha"]!.value = tunnelAlpha;
       beamProgram.uniforms["uProgress"]!.value = state.p;
 
-      for (const dp of decalPrograms) {
-        dp.uniforms["uHalfW"]!.value = state.roomHalfW;
-        dp.uniforms["uHalfH"]!.value = state.roomHalfH;
-        dp.uniforms["uLength"]!.value = state.L;
-        dp.uniforms["uTunnelAlpha"]!.value = tunnelAlpha;
-        dp.uniforms["uProgress"]!.value = state.p;
+      sharedDecalProgram.uniforms["uHalfW"]!.value = state.roomHalfW;
+      sharedDecalProgram.uniforms["uHalfH"]!.value = state.roomHalfH;
+      sharedDecalProgram.uniforms["uLength"]!.value = state.L;
+      sharedDecalProgram.uniforms["uTunnelAlpha"]!.value = tunnelAlpha;
+      sharedDecalProgram.uniforms["uProgress"]!.value = state.p;
+      sharedDecalProgram.uniforms["uMobileFlat"]!.value = state.mobileFlat ? 1 : 0;
+      sharedDecalProgram.uniforms["uMobileStationSide"]!.value = state.mobileStationSide;
+      sharedDecalProgram.uniforms["uMobileStationDepth"]!.value = state.mobileStationDepth;
+      sharedDecalProgram.uniforms["uMobileCalmHold"]!.value = state.mobileCalmHold;
+      const hideBeamsForSideWall = state.mobileFlat && Math.abs(state.yaw) > 76 && state.mobileCalmHold > 0.96;
+      beamMesh.visible = !hideBeamsForSideWall;
+
+      const facingSideWall = state.mobileFlat && Math.abs(state.yaw) > 76;
+      const targetWallMode = state.yaw < 0 ? 0 : 1;
+      for (const item of decalItems) {
+        const pr = item.prop;
+        if (!state.mobileFlat) {
+          item.mesh.visible = true;
+          continue;
+        }
+        // Side-wall frustum & calm-hold decal culling eliminates full-screen software WebGL overdraw on mobile
+        if (facingSideWall) {
+          if (pr.wallMode !== targetWallMode) {
+            item.mesh.visible = false;
+            continue;
+          }
+          const nearStation = Math.abs(pr.depthFrac - state.mobileStationDepth);
+          // Hide text-bearing gallery posters ("TURNING TRENDS INTO GENZONE" / globe) near mobile stations so DOM text never clashes, while keeping colorful fluid aurora murals visible
+          if ((pr.tex === heroGalleryTex || pr.tex === globeTex) && nearStation < 0.14) {
+            item.mesh.visible = false;
+            continue;
+          }
+          if (nearStation > 0.34) {
+            item.mesh.visible = false;
+            continue;
+          }
+        }
+        item.mesh.visible = true;
       }
 
-      dustProgram.uniforms["uHalfW"]!.value = state.roomHalfW;
-      dustProgram.uniforms["uHalfH"]!.value = state.roomHalfH;
-      dustProgram.uniforms["uLength"]!.value = state.L;
-      dustProgram.uniforms["uTime"]!.value = tSec;
-      dustProgram.uniforms["uDpr"]!.value = dpr;
-      dustProgram.uniforms["uTunnelAlpha"]!.value = tunnelAlpha;
-      dustProgram.uniforms["uProgress"]!.value = state.p;
+      if (dustProgram) {
+        dustProgram.uniforms["uHalfW"]!.value = state.roomHalfW;
+        dustProgram.uniforms["uHalfH"]!.value = state.roomHalfH;
+        dustProgram.uniforms["uLength"]!.value = state.L;
+        dustProgram.uniforms["uTime"]!.value = tSec;
+        dustProgram.uniforms["uDpr"]!.value = dpr;
+        dustProgram.uniforms["uTunnelAlpha"]!.value = tunnelAlpha;
+        dustProgram.uniforms["uProgress"]!.value = state.p;
+      }
 
       renderer.render({ scene, camera, clear: false });
+    },
+    setLowDetail(low: boolean) {
+      lowDetailMode = low;
+      wallProgram.uniforms["uLowDetail"]!.value = low ? 1 : 0;
     },
     dispose() {
       geometries.forEach((g) => g.remove());

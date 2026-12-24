@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ChevronLeft, ChevronRight, X, ZoomIn } from 'lucide-react';
 import { CircularGallery } from './CircularGallery';
 import CoverflowCarousel, { type CoverflowCarouselItem } from '@/components/ui/coverflow-carousel';
 import './GalleryShowcase.css';
+
+export const GALLERY_PARALLAX_ENABLED = true;
+
+const AlbumParallaxViewer = lazy(() => import('./AlbumParallaxViewer'));
 
 export interface GalleryPhoto {
   id: string;
@@ -96,6 +100,7 @@ export function GalleryShowcase({
 }: GalleryShowcaseProps) {
   const [mounted, setMounted] = useState(false);
   const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
+  const [originRect, setOriginRect] = useState<DOMRect | null>(null);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [isEnlarged, setIsEnlarged] = useState(false);
   const reduceMotion = useReducedMotion();
@@ -129,9 +134,9 @@ export function GalleryShowcase({
         ];
   }, [selectedAlbum]);
 
-  // Lock body scroll and listen for Escape while the album modal / lightbox is open
+  // Lock body scroll and listen for Escape while the legacy album modal / lightbox is open
   useEffect(() => {
-    if (!selectedAlbum || typeof document === 'undefined' || typeof window === 'undefined') return undefined;
+    if (GALLERY_PARALLAX_ENABLED || !selectedAlbum || typeof document === 'undefined' || typeof window === 'undefined') return undefined;
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -194,11 +199,12 @@ export function GalleryShowcase({
     ...style,
   } as CSSProperties;
 
-  const openAlbum = (index: number) => {
+  const openAlbum = (index: number, cardRect?: DOMRect) => {
     const album = normalizedAlbums[index];
     if (!album) return;
     setActivePhotoIndex(0);
     setIsEnlarged(false);
+    setOriginRect(cardRect ?? null);
     setSelectedAlbumId(album.id);
     onAlbumSelect?.(album);
   };
@@ -210,17 +216,34 @@ export function GalleryShowcase({
           <CircularGallery
             items={albumItems}
             openOnClick={false}
+            paused={Boolean(selectedAlbum)}
             showTitles
             snap
             itemAspect={0.86}
             itemSize={1}
-            onItemClick={(_: unknown, index: number) => openAlbum(index)}
+            onItemClick={(_: unknown, index: number, cardRect?: DOMRect) => openAlbum(index, cardRect)}
             className="gallery-showcase__albums"
           />
         )}
       </div>
 
+      {mounted && GALLERY_PARALLAX_ENABLED && selectedAlbum && (
+        <Suspense fallback={null}>
+          <AlbumParallaxViewer
+            album={selectedAlbum}
+            photos={selectedAlbum.photos}
+            initialIndex={0}
+            originRect={originRect}
+            onClose={() => {
+              setSelectedAlbumId(null);
+              setOriginRect(null);
+            }}
+          />
+        </Suspense>
+      )}
+
       {mounted &&
+        !GALLERY_PARALLAX_ENABLED &&
         selectedAlbum &&
         typeof document !== 'undefined' &&
         createPortal(

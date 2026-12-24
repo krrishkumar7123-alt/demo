@@ -170,19 +170,19 @@ export function NewspaperSection({ initialEvents }: NewspaperSectionProps) {
             transition={{ duration: 0.45, delay: reduceMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
             className="gz-news-spread"
           >
-            {/* LEFT PAGE: Strictly B&W Past Events Archive (first on mobile) */}
-            <PastArchivePage
-              events={past}
-              config={config}
-              onSelectStory={handleOpenStory}
-            />
+            {/* LEFT PAGE: Full-colour Current Event (first on mobile & desktop) */}
+            <CurrentEventPage event={current} config={config} />
 
             {/* Horizontal divider on mobile / vertical center gutter rule on desktop */}
             <div className="gz-news-h-divider" aria-hidden="true" />
             <div className="gz-news-gutter" aria-hidden="true" />
 
-            {/* RIGHT PAGE: Full-colour Current Event (or Coming Soon notice) */}
-            <CurrentEventPage event={current} config={config} />
+            {/* RIGHT PAGE: Strictly B&W Past Events Archive */}
+            <PastArchivePage
+              events={past}
+              config={config}
+              onSelectStory={handleOpenStory}
+            />
           </motion.div>
         </div>
       </div>

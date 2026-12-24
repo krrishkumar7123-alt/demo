@@ -301,12 +301,27 @@ const GridMotion = ({
         }
       });
 
-      if (visible) raf = requestAnimationFrame(frame);
+      if (visible && !modalPaused) raf = requestAnimationFrame(frame);
     };
+
+    let modalPaused = false;
+    const onModalToggle = (e: Event) => {
+      modalPaused = Boolean((e as CustomEvent<{ open?: boolean }>).detail?.open);
+      if (modalPaused) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      } else if (visible && !raf) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    };
+    window.addEventListener('genzone:gallery-modal', onModalToggle);
 
     const visibility = new IntersectionObserver((entries) => {
       visible = entries.some((entry) => entry.isIntersecting);
-      if (visible && !raf) {
+      if (visible && !modalPaused && !raf) {
         last = performance.now();
         raf = requestAnimationFrame(frame);
       }
@@ -318,6 +333,7 @@ const GridMotion = ({
       alive = false;
       cancelAnimationFrame(raf);
       visibility.disconnect();
+      window.removeEventListener('genzone:gallery-modal', onModalToggle);
     };
   }, [layout, tiles]);
 

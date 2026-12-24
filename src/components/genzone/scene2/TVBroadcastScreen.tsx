@@ -111,13 +111,17 @@ export function TVBroadcastScreen({
           alt="Neon RGB fluid broadcast display"
           width={1408}
           height={768}
-          loading="lazy"
+          loading="eager"
           decoding="async"
           className="h-full w-full object-cover"
-          style={{
-            filter: active.filter,
-            transition: "filter 0.35s ease",
-          }}
+          style={
+            channelIdx === 0
+              ? undefined
+              : {
+                  filter: active.filter,
+                  transition: "filter 0.35s ease",
+                }
+          }
         />
         <div
           className="absolute inset-0 transition-opacity duration-300"

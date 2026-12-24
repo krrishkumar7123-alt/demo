@@ -718,8 +718,8 @@ export function createAvCartCanvas(): HTMLCanvasElement {
  * Tileable matte dark architectural micro-plaster wall with subtle gallery panel seams
  * and fine mineral grain (matched to the modern gallery corridor reference).
  */
-export function createBrickConcreteCanvas(): HTMLCanvasElement {
-  const size = 512;
+export function createBrickConcreteCanvas(lowEnd = false): HTMLCanvasElement {
+  const size = lowEnd ? 256 : 512;
   const [c, ctx] = makeCanvas(size, size);
   let seed = 918273;
   const rand = () => {
@@ -732,7 +732,8 @@ export function createBrickConcreteCanvas(): HTMLCanvasElement {
   ctx.fillRect(0, 0, size, size);
 
   // Clean wide architectural wall panel reveals
-  for (let x = 0; x < size; x += 256) {
+  const step = lowEnd ? 128 : 256;
+  for (let x = 0; x < size; x += step) {
     ctx.fillStyle = "rgba(6,6,9,0.56)";
     ctx.fillRect(x, 0, 2, size);
     ctx.fillStyle = "rgba(255,250,245,0.035)";
@@ -740,11 +741,13 @@ export function createBrickConcreteCanvas(): HTMLCanvasElement {
   }
 
   // Soft cloudy Venetian micro-cement sheen variation
-  for (let i = 0; i < 55; i += 1) {
+  const cloudCount = lowEnd ? 16 : 55;
+  const scale = size / 512;
+  for (let i = 0; i < cloudCount; i += 1) {
     const x = rand() * size;
     const y = rand() * size;
-    const r = 36 + rand() * 110;
-    const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+    const r = (36 + rand() * 110) * scale;
+    const g = ctx.createRadialGradient(x, y, 4 * scale, x, y, r);
     const bright = rand() > 0.5;
     g.addColorStop(0, bright ? "rgba(56,56,64,0.13)" : "rgba(7,7,10,0.18)");
     g.addColorStop(1, "rgba(0,0,0,0)");
@@ -753,7 +756,8 @@ export function createBrickConcreteCanvas(): HTMLCanvasElement {
   }
 
   // Crisp ultra-fine gallery wall mineral texture (gives rich matte depth under spotlight cones)
-  for (let i = 0; i < 11000; i += 1) {
+  const grainCount = lowEnd ? 900 : 11000;
+  for (let i = 0; i < grainCount; i += 1) {
     const x = rand() * size;
     const y = rand() * size;
     const s = rand() > 0.85 ? 1.8 : 1.1;
@@ -766,8 +770,8 @@ export function createBrickConcreteCanvas(): HTMLCanvasElement {
 /**
  * Tileable polished dark architectural gallery floor ready for luminous doorway & fluid reflections.
  */
-export function createConcreteFloorCanvas(): HTMLCanvasElement {
-  const size = 512;
+export function createConcreteFloorCanvas(lowEnd = false): HTMLCanvasElement {
+  const size = lowEnd ? 256 : 512;
   const [c, ctx] = makeCanvas(size, size);
   let seed = 445566;
   const rand = () => {
@@ -777,11 +781,13 @@ export function createConcreteFloorCanvas(): HTMLCanvasElement {
   ctx.fillStyle = "#111115";
   ctx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 70; i += 1) {
+  const blotches = lowEnd ? 18 : 70;
+  const scale = size / 512;
+  for (let i = 0; i < blotches; i += 1) {
     const x = rand() * size;
     const y = rand() * size;
-    const r = 42 + rand() * 96;
-    const g = ctx.createRadialGradient(x, y, 6, x, y, r);
+    const r = (42 + rand() * 96) * scale;
+    const g = ctx.createRadialGradient(x, y, 6 * scale, x, y, r);
     const bright = rand() > 0.45;
     g.addColorStop(0, bright ? "rgba(62,60,68,0.14)" : "rgba(6,6,9,0.22)");
     g.addColorStop(1, "rgba(0,0,0,0)");
@@ -799,7 +805,8 @@ export function createConcreteFloorCanvas(): HTMLCanvasElement {
   ctx.lineTo(size * 0.5, size);
   ctx.stroke();
 
-  for (let i = 0; i < 4200; i += 1) {
+  const specks = lowEnd ? 600 : 4200;
+  for (let i = 0; i < specks; i += 1) {
     const x = rand() * size;
     const y = rand() * size;
     ctx.fillStyle = rand() > 0.5 ? "rgba(230,226,220,0.04)" : "rgba(0,0,0,0.12)";
@@ -811,25 +818,32 @@ export function createConcreteFloorCanvas(): HTMLCanvasElement {
 /**
  * Tileable sleek matte-black gallery ceiling with structural beams & overhead spotlight track rails.
  */
-export function createIndustrialCeilingCanvas(): HTMLCanvasElement {
-  const size = 512;
+export function createIndustrialCeilingCanvas(lowEnd = false): HTMLCanvasElement {
+  const size = lowEnd ? 256 : 512;
   const [c, ctx] = makeCanvas(size, size);
   ctx.fillStyle = "#09090c";
   ctx.fillRect(0, 0, size, size);
 
   ctx.fillStyle = "#0f1014";
   ctx.fillRect(0, 0, size, size);
-  for (let y = 0; y < size; y += 64) {
+  const stepY = lowEnd ? 32 : 64;
+  for (let y = 0; y < size; y += stepY) {
     ctx.fillStyle = "rgba(0,0,0,0.45)";
-    ctx.fillRect(0, y, size, 8);
+    ctx.fillRect(0, y, size, lowEnd ? 4 : 8);
     ctx.fillStyle = "rgba(255,244,230,0.025)";
-    ctx.fillRect(0, y + 8, size, 2);
+    ctx.fillRect(0, y + (lowEnd ? 4 : 8), size, 2);
   }
 
-  for (const [rx, rw] of [
-    [118, 12],
-    [376, 12],
-  ] as const) {
+  const rails: ReadonlyArray<[number, number]> = lowEnd
+    ? [
+        [59, 6],
+        [188, 6],
+      ]
+    : [
+        [118, 12],
+        [376, 12],
+      ];
+  for (const [rx, rw] of rails) {
     const g = ctx.createLinearGradient(rx, 0, rx + rw, 0);
     g.addColorStop(0, "#050507");
     g.addColorStop(0.45, "#23232a");
@@ -1457,9 +1471,11 @@ function featherCanvasBorders(ctx: CanvasRenderingContext2D, w: number, h: numbe
  */
 export function createFluidSwirlMuralCanvas(
   variant: "gold_cyan_pink" | "pink_cyan_gold" = "gold_cyan_pink",
+  lowEnd = false,
 ): HTMLCanvasElement {
-  const w = 768;
-  const h = 512;
+  const w = lowEnd ? 384 : 768;
+  const h = lowEnd ? 256 : 512;
+  const scale = w / 768;
   const [c, ctx] = makeCanvas(w, h);
 
   const isFlip = variant === "pink_cyan_gold";
@@ -1469,7 +1485,8 @@ export function createFluidSwirlMuralCanvas(
 
   // Soft perimeter color clouds concentrated along lower & side edges (never muddy across center text)
   const drawBloom = (cx: number, cy: number, r: number, rgb: string, peak: number) => {
-    const g = ctx.createRadialGradient(cx, cy, r * 0.06, cx, cy, r);
+    const sr = r * scale;
+    const g = ctx.createRadialGradient(cx, cy, sr * 0.06, cx, cy, sr);
     g.addColorStop(0, `rgba(${rgb},${peak})`);
     g.addColorStop(0.55, `rgba(${rgb},${(peak * 0.34).toFixed(2)})`);
     g.addColorStop(1, `rgba(${rgb},0)`);
@@ -1491,26 +1508,28 @@ export function createFluidSwirlMuralCanvas(
   };
 
   ctx.save();
-  ctx.shadowBlur = 12;
-  for (let i = 0; i < 34; i += 1) {
-    const t = i / 33;
+  ctx.shadowBlur = lowEnd ? 0 : 12;
+  const horizCount = lowEnd ? 14 : 34;
+  for (let i = 0; i < horizCount; i += 1) {
+    const t = i / Math.max(1, horizCount - 1);
     const baseY = h * (0.8 + (rand() - 0.3) * 0.24);
-    const amp = 14 + rand() * 32;
+    const amp = (14 + rand() * 32) * scale;
     const phase = rand() * Math.PI * 2;
-    const freq = 0.007 + rand() * 0.007;
+    const freq = (0.007 + rand() * 0.007) / scale;
 
-    const grad = ctx.createLinearGradient(0, baseY - 40, w, baseY + 40);
+    const grad = ctx.createLinearGradient(0, baseY - 40 * scale, w, baseY + 40 * scale);
     grad.addColorStop(0, `rgba(${leftRgb},${(0.05 + rand() * 0.08).toFixed(3)})`);
     grad.addColorStop(0.45, `rgba(${midRgb},${(0.045 + rand() * 0.075).toFixed(3)})`);
     grad.addColorStop(1, `rgba(${rightRgb},${(0.05 + rand() * 0.08).toFixed(3)})`);
 
     ctx.strokeStyle = grad;
-    ctx.shadowColor = t < 0.45 ? `rgba(${leftRgb},0.22)` : `rgba(${rightRgb},0.22)`;
-    ctx.lineWidth = 8 + rand() * 18;
+    if (!lowEnd) ctx.shadowColor = t < 0.45 ? `rgba(${leftRgb},0.22)` : `rgba(${rightRgb},0.22)`;
+    ctx.lineWidth = (8 + rand() * 18) * scale;
     ctx.lineCap = "round";
     ctx.beginPath();
-    for (let x = -10; x <= w + 10; x += 18) {
-      const edgeLift = Math.pow(Math.abs(x / w - 0.5) * 2, 1.8) * 145;
+    const xStep = lowEnd ? 24 : 18;
+    for (let x = -10; x <= w + 10; x += xStep) {
+      const edgeLift = Math.pow(Math.abs(x / w - 0.5) * 2, 1.8) * 145 * scale;
       const y = baseY - edgeLift * (0.45 + t * 0.5) + Math.sin(x * freq + phase) * amp;
       if (x === -10) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
@@ -1518,17 +1537,19 @@ export function createFluidSwirlMuralCanvas(
     ctx.stroke();
   }
 
+  const vertCount = lowEnd ? 6 : 14;
   for (const side of [-1, 1] as const) {
     const rgb = side === -1 ? leftRgb : rightRgb;
-    for (let k = 0; k < 14; k += 1) {
-      const xBase = side === -1 ? 26 + k * 7 : w - 26 - k * 7;
+    for (let k = 0; k < vertCount; k += 1) {
+      const xBase = side === -1 ? (26 + k * 7) * scale : w - (26 + k * 7) * scale;
       ctx.strokeStyle = `rgba(${rgb},${(0.04 + rand() * 0.07).toFixed(3)})`;
-      ctx.shadowColor = `rgba(${rgb},0.2)`;
-      ctx.lineWidth = 8 + rand() * 14;
+      if (!lowEnd) ctx.shadowColor = `rgba(${rgb},0.2)`;
+      ctx.lineWidth = (8 + rand() * 14) * scale;
       ctx.beginPath();
-      for (let y = h + 10; y >= h * 0.22; y -= 18) {
-        const wave = Math.sin(y * 0.022 + k * 0.55) * (12 + rand() * 16);
-        const pull = (1 - y / h) * 22;
+      const yStep = lowEnd ? 24 : 18;
+      for (let y = h + 10; y >= h * 0.22; y -= yStep) {
+        const wave = Math.sin((y / scale) * 0.022 + k * 0.55) * (12 + rand() * 16) * scale;
+        const pull = (1 - y / h) * 22 * scale;
         const x = xBase + wave + side * -pull * 0.3;
         if (y === h + 10) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
@@ -1547,16 +1568,17 @@ export function createFluidSwirlMuralCanvas(
  * wireframe white globe top-left, sleek horizontal rules, "TURNING TRENDS INTO / GENZONE",
  * and organic warm-gold / teal-cyan / magenta smoke paint waves around the perimeter.
  */
-export function createGenZoneGalleryHeroCanvas(): HTMLCanvasElement {
-  const w = 960;
-  const h = 540;
+export function createGenZoneGalleryHeroCanvas(lowEnd = false): HTMLCanvasElement {
+  const w = lowEnd ? 480 : 960;
+  const h = lowEnd ? 270 : 540;
+  const scale = w / 960;
   const [c, ctx] = makeCanvas(w, h);
 
-  const swirl = createFluidSwirlMuralCanvas("gold_cyan_pink");
+  const swirl = createFluidSwirlMuralCanvas("gold_cyan_pink", lowEnd);
   ctx.drawImage(swirl, 0, 0, w, h);
 
   // Subtle warm top-center spotlight grazing onto the matte plaster behind typography
-  const spot = ctx.createRadialGradient(w * 0.5, 45, 12, w * 0.5, 160, 320);
+  const spot = ctx.createRadialGradient(w * 0.5, 45 * scale, 12 * scale, w * 0.5, 160 * scale, 320 * scale);
   spot.addColorStop(0, "rgba(255,220,175,0.18)");
   spot.addColorStop(0.55, "rgba(255,205,155,0.05)");
   spot.addColorStop(1, "rgba(0,0,0,0)");
@@ -1565,6 +1587,7 @@ export function createGenZoneGalleryHeroCanvas(): HTMLCanvasElement {
 
   // Crisp small white wireframe globe in top-left corner
   ctx.save();
+  ctx.scale(scale, scale);
   ctx.translate(105, 84);
   ctx.strokeStyle = "rgba(240,236,230,0.88)";
   ctx.lineWidth = 2.2;
@@ -1588,6 +1611,7 @@ export function createGenZoneGalleryHeroCanvas(): HTMLCanvasElement {
 
   // Horizontal flanking rules + "TURNING TRENDS INTO" eyebrow
   ctx.save();
+  ctx.scale(scale, scale);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.strokeStyle = "rgba(232,226,216,0.58)";
@@ -1601,14 +1625,16 @@ export function createGenZoneGalleryHeroCanvas(): HTMLCanvasElement {
 
   ctx.fillStyle = "#e6dfd4";
   ctx.font = "600 24px 'Space Grotesk', 'Arial', sans-serif";
-  ctx.fillText("TURNING TRENDS INTO", w * 0.5, 206);
+  ctx.fillText("TURNING TRENDS INTO", 480, 206);
 
   // Wide bold geometric display wordmark "GENZONE"
   ctx.fillStyle = "#ece6dc";
-  ctx.shadowColor = "rgba(0,0,0,0.65)";
-  ctx.shadowBlur = 18;
+  if (!lowEnd) {
+    ctx.shadowColor = "rgba(0,0,0,0.65)";
+    ctx.shadowBlur = 18;
+  }
   ctx.font = "900 100px 'Unbounded', 'Arial Black', sans-serif";
-  ctx.fillText("GENZONE", w * 0.5, 294);
+  ctx.fillText("GENZONE", 480, 294);
   ctx.restore();
 
   featherCanvasBorders(ctx, w, h, 0.12);

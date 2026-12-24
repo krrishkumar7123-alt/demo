@@ -35,8 +35,13 @@ import {
   fetchUniqueMarqueeWords,
   type WordTextureEntry,
 } from "./wordTextures";
-import { createTunnelScene } from "@/components/genzone/scene2/tunnelScene";
+import type { TunnelRenderHandle } from "@/components/genzone/scene2/tunnelScene";
 import { tunnelBridge } from "@/components/genzone/scene2/tunnelBridge";
+
+// Session-scoped performance downgrade ceiling (never upgrades back up in the same session)
+let sessionLockedTier: Scene1Tier | null = null;
+let sessionLockedMobileDprCap = 1.25;
+let sessionTunnelLowDetail = false;
 
 export interface Scene1EngineCallbacks {
   onReady?: () => void;
@@ -269,15 +274,29 @@ export async function mountScene1Engine(
   const cb = options.callbacks ?? {};
 
   let disposed = false;
-  let tier: Scene1Tier = detectInitialTier(window.innerWidth);
+  const isCoarseMobile =
+    typeof window !== "undefined" &&
+    (window.innerWidth < 768 ||
+      (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches));
+  let tier: Scene1Tier = sessionLockedTier ?? detectInitialTier(window.innerWidth);
+  if (isCoarseMobile && tier === "tablet") tier = "mobile";
   cb.onTierChange?.(tier);
+
+  const getEffectiveDpr = () => {
+    const rawDpr = window.devicePixelRatio || 1;
+    const tierMax =
+      tier === "mobile" || isCoarseMobile
+        ? Math.min(cfg.tiers[tier].maxDpr, sessionLockedMobileDprCap)
+        : cfg.tiers[tier].maxDpr;
+    return Math.min(rawDpr, tierMax);
+  };
 
   const renderer = new Renderer({
     alpha: true,
-    antialias: true,
+    antialias: !isCoarseMobile,
     depth: true,
     preserveDrawingBuffer: false,
-    dpr: Math.min(window.devicePixelRatio || 1, cfg.tiers[tier].maxDpr),
+    dpr: getEffectiveDpr(),
     webgl: 2,
     powerPreference: "high-performance",
   });
@@ -303,9 +322,31 @@ export async function mountScene1Engine(
   const camera = new Camera(gl, { fov: fovDeg, near: 0.1, far: 40 });
   camera.position.set(0, 0, camZ);
   const scene = new Transform();
-  const corridor = createCorridorScene(gl, cfg, tier);
-  // Reuse the EXACT same WebGL2 renderer & context for Scene 2's 3D tunnel (never a second WebGL context)
-  const tunnel = createTunnelScene(gl, tunnelBridge.state.lowEnd || window.innerWidth < 768);
+  let corridor: ReturnType<typeof createCorridorScene> | null = createCorridorScene(gl, cfg, tier);
+  // Lazy-loaded AFTER hero intro finishes so Scene 2 textures never block hero startup
+  let tunnel: TunnelRenderHandle | null = null;
+  let tunnelLoading = false;
+  let tunnelModulePromise: Promise<typeof import("@/components/genzone/scene2/tunnelScene")> | null = null;
+  const triggerTunnelLoad = () => {
+    if (disposed || tunnel || tunnelLoading) return;
+    tunnelLoading = true;
+    if (!tunnelModulePromise) {
+      tunnelModulePromise = import("@/components/genzone/scene2/tunnelScene");
+    }
+    void tunnelModulePromise
+      .then(({ createTunnelScene }) => {
+        if (disposed || tunnel) return;
+        const lowEnd = tunnelBridge.state.lowEnd || isCoarseMobile || window.innerWidth < 768 || tier === "mobile";
+        const created = createTunnelScene(gl, lowEnd);
+        if (sessionTunnelLowDetail) created.setLowDetail(true);
+        tunnel = created;
+        tunnelBridge.state.lastActivityMs = performance.now();
+        ensureLoopRunning();
+      })
+      .finally(() => {
+        tunnelLoading = false;
+      });
+  };
 
   const posterMode =
     typeof window !== "undefined" &&
@@ -443,13 +484,61 @@ export async function mountScene1Engine(
   let wordEntries: WordTextureEntry[] = [];
   let activeWords = options.initialWords;
 
+  let heroResourcesDisposed = false;
+  const disposeHeroResources = () => {
+    if (heroResourcesDisposed) return;
+    heroResourcesDisposed = true;
+    if (corridor) {
+      corridor.dispose();
+      corridor = null;
+    }
+    clearWordMeshes();
+    if (logoTexture && logoTexture.texture) {
+      gl.deleteTexture(logoTexture.texture);
+    }
+    logoTexture = null;
+    logoProgram.uniforms["tMap"]!.value = emptyTex;
+    if (particleMesh) {
+      particleMesh.setParent(null);
+    }
+    particleMesh = null;
+    particleProgram = null;
+    if (particleGeo) {
+      particleGeo.remove();
+      particleGeo = null;
+    }
+    logoBuffersReady = false;
+  };
+
+  const restoreHeroResourcesIfNeeded = () => {
+    if (!heroResourcesDisposed || disposed) return;
+    heroResourcesDisposed = false;
+    corridor = createCorridorScene(gl, cfg, tier);
+    if (sessionTunnelLowDetail) corridor.setQualityOverride("no-reflection");
+    if (!rebuildingTier) {
+      rebuildingTier = true;
+      void buildParticleCloud(tier)
+        .then(() => {
+          if (!disposed && cfg.flags.wordsEnabled) return rebuildWordSpiral(activeWords);
+          return Promise.resolve();
+        })
+        .finally(() => {
+          rebuildingTier = false;
+        });
+    }
+  };
+
   const updateViewportMetrics = () => {
     vw = container.clientWidth || window.innerWidth || 1440;
     vh = container.clientHeight || window.innerHeight || 900;
-    const dpr = Math.min(window.devicePixelRatio || 1, cfg.tiers[tier].maxDpr);
-    renderer.dpr = dpr;
-    renderer.setSize(vw, vh);
-    camera.perspective({ aspect: vw / Math.max(1, vh) });
+    const dpr = getEffectiveDpr();
+    const targetBufW = Math.max(1, Math.round(vw * dpr));
+    const targetBufH = Math.max(1, Math.round(vh * dpr));
+    if (renderer.dpr !== dpr || canvas.width !== targetBufW || canvas.height !== targetBufH) {
+      renderer.dpr = dpr;
+      renderer.setSize(vw, vh);
+      camera.perspective({ aspect: vw / Math.max(1, vh) });
+    }
     visH = 2 * camZ * Math.tan((fovDeg * Math.PI) / 360);
     visW = visH * (vw / Math.max(1, vh));
 
@@ -1158,25 +1247,66 @@ export async function mountScene1Engine(
   const pointerCur: [number, number] = [0, 0];
   let pointerActive = 0;
 
-  // Startup frame-time auto-downgrade probe (first corridor quality, then tier step-down if avg > 20ms)
-  let probeFrames = 0;
-  let probeSumMs = 0;
-  let probeDone = tier === "mobile" || tier === "fallback";
-  let corridorQualityStep = 0;
+  // Continuous frame-time monitor (>22ms for 20 consecutive frames permanently steps down once per session)
+  let slowFrameStreak = 0;
+  let downgradeLevel = sessionTunnelLowDetail ? 2 : 0;
   let rebuildingTier = false;
+  let lastRenderNow = 0;
+  let lastActivityAt = performance.now();
+
+  const applySessionDowngrade = () => {
+    // Only trim subtle noise / mobile DPR on sustained slow frames — never strip desktop tier, murals, spotlights, or floor reflections mid-view
+    if (downgradeLevel === 0) {
+      downgradeLevel = 1;
+      if (tier === "mobile") {
+        sessionLockedMobileDprCap = 1.0;
+        updateViewportMetrics();
+      }
+      sessionTunnelLowDetail = true;
+      tunnel?.setLowDetail(true);
+    } else if (downgradeLevel === 1) {
+      downgradeLevel = 2;
+      if (tier === "mobile") {
+        sessionLockedMobileDprCap = 1.0;
+        updateViewportMetrics();
+      }
+      sessionTunnelLowDetail = true;
+      tunnel?.setLowDetail(true);
+    }
+  };
+
+  const ensureLoopRunning = () => {
+    if (disposed || rafId !== 0 || contextLost || document.hidden) return;
+    const tb = tunnelBridge.state;
+    const tunnelOnScreen = tb.mounted && tb.inView;
+    if (!inView && !tunnelOnScreen) return;
+    lastNow = 0;
+    rafId = requestAnimationFrame(tick);
+  };
+  tunnelBridge.state.onWake = ensureLoopRunning;
 
   const handleContextLost = (e: Event) => {
     e.preventDefault();
     contextLost = true;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
     cb.onFallback?.("webglcontextlost");
   };
   const handleContextRestored = () => {
     contextLost = false;
     lastNow = 0;
+    ensureLoopRunning();
   };
   const handleVisibility = () => {
     if (!document.hidden) {
       lastNow = 0;
+      lastActivityAt = performance.now();
+      ensureLoopRunning();
+    } else if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
     }
   };
   canvas.addEventListener("webglcontextlost", handleContextLost);
@@ -1245,17 +1375,22 @@ export async function mountScene1Engine(
   }
 
   const tick = (now: number) => {
-    if (disposed) return;
-    rafId = requestAnimationFrame(tick);
+    rafId = 0;
+    if (disposed || contextLost || document.hidden) {
+      lastNow = 0;
+      return;
+    }
 
-    // Pause clock completely when NEITHER hero NOR tunnel is on-screen, context lost, or tab hidden
+    // Pause clock & stop rAF completely when NEITHER hero NOR tunnel is on-screen
     const tb = tunnelBridge.state;
     const tunnelOnScreen = tb.mounted && tb.inView;
-    if ((!inView && !tunnelOnScreen) || contextLost || document.hidden) {
+    if (!inView && !tunnelOnScreen) {
       lastNow = 0;
       if (canvas.style.visibility !== "hidden") canvas.style.visibility = "hidden";
       return;
     }
+
+    rafId = requestAnimationFrame(tick);
 
     // Establish t0 strictly on the FIRST rendered frame (delta = 0 on frame 1 -> scattered particles!)
     let rawDtMs = 0;
@@ -1275,11 +1410,48 @@ export async function mountScene1Engine(
     // Snappy scroll progress follow so touch swipes & flicks feel immediate
     smoothProgress += (targetProgress - smoothProgress) * (1 - Math.exp(-dtSec * 22));
 
+    // In mobile flat mode, single rAF smooths tunnel progress & updates visible card transforms without extra rAF loops
+    const isMobileCanvas = tier === "mobile" || isCoarseMobile || vw < 768;
+    if (tb.mobileFlat && tb.mounted) {
+      if (Math.abs(tb.targetP - tb.p) > 0.35 || !firstFrameRendered) {
+        tb.p = tb.targetP;
+      } else {
+        tb.p += (tb.targetP - tb.p) * (1 - Math.exp(-dtSec * 22));
+      }
+      tb.active = tb.p > 0.002;
+      tb.onMobileFrame?.(tb.p);
+    }
+
+    const activeAnimating =
+      !assemblyFired ||
+      holdPulseElapsed >= 0 ||
+      Math.abs(targetProgress - smoothProgress) > 0.0004 ||
+      (tb.mounted && Math.abs(tb.targetP - tb.p) > 0.0004) ||
+      now - Math.max(lastActivityAt, tb.lastActivityMs) < 220;
+
+    // Throttle mobile idle WebGL renders to <= 30 FPS while page is idle (never delays active scrolling)
+    if (isMobileCanvas && !activeAnimating && firstFrameRendered && lastRenderNow > 0 && now - lastRenderNow < 33.3) {
+      return;
+    }
+    lastRenderNow = now;
+
+    // Lazy-load tunnel chunk strictly after hero intro completes (or user scrolls near reveal)
+    if (!posterMode && (assemblyFired || smoothProgress >= cfg.timeline.explodeStart - 0.04 || tb.p > 0.01)) {
+      triggerTunnelLoad();
+    }
+
     const heroActive =
       inView &&
       !(smoothProgress >= 0.94 && targetProgress >= 0.94) &&
       !(tb.mounted && tb.p > 0.22);
     const tunnelActive = tunnelOnScreen && (tb.active || smoothProgress >= cfg.timeline.explodeStart - 0.01);
+
+    // Dispose hero corridor & particle VRAM once tunnel owns the screen, and rebuild cleanly if scrolled back
+    if (!heroActive && tunnelActive && tunnel && (tb.p > 0.24 || smoothProgress > 0.68)) {
+      disposeHeroResources();
+    } else if (heroActive && heroResourcesDisposed) {
+      restoreHeroResourcesIfNeeded();
+    }
 
     if (!heroActive && !tunnelActive) {
       if (!clearedAfterFade) {
@@ -1325,8 +1497,8 @@ export async function mountScene1Engine(
       corridorFocus = options.skipInitialAssembly || posterMode ? 1 : smoothstep(0.12, 0.96, assemble);
       corridorDolly = clamp(settleLocal * 0.14 + explodeT * 0.86, 0, 1);
       corridorFlare = Math.sin(explodeT * Math.PI) * 0.85;
-      // Dim Scene 1 corridor smoothly toward charcoal right up to handoff so Scene 2 takes over as a single corridor (no double-beam ghosting)
-      corridorAlpha = posterMode ? 1 : 1 - smoothstep(cfg.timeline.revealStart - 0.06, cfg.timeline.revealStart + 0.01, smoothProgress);
+      // Keep Scene 1 corridor lit underneath while Scene 2 dissolves seamlessly over it (zero black dip!)
+      corridorAlpha = 1;
 
       // Only advance the assembly clock once real logo particle buffers are uploaded
       // AND after the first logo frame has actually rendered at assemble = 0!
@@ -1482,21 +1654,20 @@ export async function mountScene1Engine(
     }
 
     // Single shared WebGL2 frame (guaranteed full clear every frame, preserveDrawingBuffer: false):
-    // Strictly ONE 3D corridor renders per frame — never stack Scene 1 + Scene 2 beams/walls together!
+    // Crossfade Scene 2 premultiplied directly over Scene 1 across revealStart-0.05..revealStart+0.08 so the background never dips to black.
     gl.depthMask(true);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const useScene2Tunnel = !posterMode && tunnelActive && smoothProgress >= cfg.timeline.revealStart + 0.01;
-    if (useScene2Tunnel) {
-      const tunnelIn = smoothstep(cfg.timeline.revealStart + 0.01, cfg.timeline.revealStart + 0.09, smoothProgress);
-      const tunnelOut = 1 - smoothstep(0.91, 0.96, tb.p);
-      const tunnelAlpha = tunnelIn * tunnelOut;
-      const dpr = Math.min(window.devicePixelRatio || 1, cfg.tiers[tier].maxDpr);
-      tunnel.render(renderer, tb, tSec, tunnelAlpha, dpr);
-      if (heroActive) {
-        gl.depthMask(true);
-        gl.clear(gl.DEPTH_BUFFER_BIT);
-      }
-    } else if (heroActive && cfg.corridor.enabled && corridorAlpha > 0.004) {
+    const tunnelIn =
+      !posterMode && tunnelActive && tunnel !== null
+        ? smoothstep(cfg.timeline.revealStart - 0.05, cfg.timeline.revealStart + 0.08, smoothProgress)
+        : 0;
+    const tunnelOut = 1 - smoothstep(0.91, 0.96, tb.p);
+    const tunnelAlpha = tunnelIn * tunnelOut;
+    const useScene2Tunnel = !posterMode && tunnelActive && tunnel !== null && tunnelAlpha > 0.004;
+    const drawHeroCorridor =
+      heroActive && corridor && cfg.corridor.enabled && corridorAlpha > 0.004 && (!useScene2Tunnel || tunnelIn < 0.995);
+
+    if (drawHeroCorridor && corridor) {
       corridor.render(renderer, {
         vw,
         vh,
@@ -1512,6 +1683,13 @@ export async function mountScene1Engine(
       });
       gl.depthMask(true);
       gl.clear(gl.DEPTH_BUFFER_BIT);
+    }
+    if (useScene2Tunnel && tunnel) {
+      tunnel.render(renderer, tb, tSec, tunnelAlpha, getEffectiveDpr());
+      if (heroActive) {
+        gl.depthMask(true);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+      }
     }
     if (heroActive && !posterMode && (!useScene2Tunnel || smoothProgress < cfg.timeline.revealStart + 0.05)) {
       renderer.render({ scene, camera, clear: false });
@@ -1536,41 +1714,18 @@ export async function mountScene1Engine(
       }
     }
 
-    // Startup frame-time probe: first drop ribbon animation, then floor reflection, then step down tier
-    if (!probeDone && assemblyFired && !rebuildingTier) {
-      if (rawDtMs > 0 && rawDtMs < 150) {
-        probeFrames += 1;
-        probeSumMs += rawDtMs;
-      }
-      if (probeFrames >= 24) {
-        const avg = probeSumMs / probeFrames;
-        probeFrames = 0;
-        probeSumMs = 0;
-        if (avg > 20) {
-          if (corridorQualityStep === 0) {
-            corridorQualityStep = 1;
-            corridor.setQualityOverride("static-ribbons" satisfies CorridorQualityOverride);
-          } else if (corridorQualityStep === 1) {
-            corridorQualityStep = 2;
-            corridor.setQualityOverride("no-reflection" satisfies CorridorQualityOverride);
-          } else if (tier !== "mobile" && tier !== "fallback") {
-            probeDone = true;
-            rebuildingTier = true;
-            const next = stepDownTier(tier);
-            tier = next;
-            corridor.setTier(next);
-            cb.onTierChange?.(next);
-            buildParticleCloud(next)
-              .then(() => rebuildWordSpiral(activeWords))
-              .finally(() => {
-                rebuildingTier = false;
-              });
-          } else {
-            probeDone = true;
-          }
-        } else {
-          probeDone = true;
+    // Step down mobile shader noise & DPR cleanly if sustained frame time exceeds 22 ms (desktop keeps 42 ms margin)
+    if (activeAnimating && rawDtMs > 0 && rawDtMs < 150) {
+      const slowThresholdMs = isMobileCanvas ? 22 : 42;
+      const slowStreakTarget = isMobileCanvas ? 8 : 35;
+      if (rawDtMs > slowThresholdMs) {
+        slowFrameStreak += 1;
+        if (slowFrameStreak >= slowStreakTarget && downgradeLevel < 2) {
+          slowFrameStreak = 0;
+          applySessionDowngrade();
         }
+      } else {
+        slowFrameStreak = 0;
       }
     }
   };
@@ -1613,7 +1768,15 @@ export async function mountScene1Engine(
 
   return {
     setProgress(p: number) {
-      targetProgress = clamp(p, 0, 1);
+      const next = clamp(p, 0, 1);
+      if (Math.abs(next - targetProgress) > 0.0001) {
+        if (Math.abs(next - targetProgress) > 0.4 && Math.abs(next - smoothProgress) > 0.4) {
+          smoothProgress = next;
+        }
+        lastActivityAt = performance.now();
+        targetProgress = next;
+        ensureLoopRunning();
+      }
     },
     setPointer(clientX: number, clientY: number, active: boolean) {
       if (!active || !cfg.pointer.repelEnabled) {
@@ -1625,6 +1788,8 @@ export async function mountScene1Engine(
       const ny = 1 - ((clientY - rect.top) / Math.max(1, rect.height)) * 2;
       pointerTarget = [nx * (visW * 0.5), ny * (visH * 0.5)];
       pointerActive = 1;
+      lastActivityAt = performance.now();
+      ensureLoopRunning();
     },
     setWords(words: string[]) {
       if (words.length === 0) return;
@@ -1661,14 +1826,24 @@ export async function mountScene1Engine(
       assembleStart = assemble;
       assembleElapsedMs = 0;
       assembleDurMs = cfg.assembly.skipDurationMs;
+      lastActivityAt = performance.now();
+      ensureLoopRunning();
     },
     setInView(visible: boolean) {
       inView = visible;
-      if (visible) lastNow = 0;
+      if (visible) {
+        lastNow = 0;
+        lastActivityAt = performance.now();
+        ensureLoopRunning();
+      }
     },
     dispose() {
       disposed = true;
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+      if (tunnelBridge.state.onWake === ensureLoopRunning) {
+        tunnelBridge.state.onWake = null;
+      }
       if (posterDoneTimer) clearTimeout(posterDoneTimer);
       if (resizeTimer) clearTimeout(resizeTimer);
       window.removeEventListener("resize", onResize);
@@ -1679,8 +1854,10 @@ export async function mountScene1Engine(
       document.documentElement.removeAttribute("data-scene1-canvas");
       document.documentElement.removeAttribute("data-scene1-poster");
       clearWordMeshes();
-      corridor.dispose();
-      tunnel.dispose();
+      corridor?.dispose();
+      corridor = null;
+      tunnel?.dispose();
+      tunnel = null;
       if (particleGeo) particleGeo.remove();
       geometriesToDispose.forEach((g) => g.remove());
       texturesToDispose.forEach((t) => {

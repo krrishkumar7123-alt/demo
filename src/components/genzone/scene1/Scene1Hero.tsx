@@ -126,7 +126,7 @@ export function Scene1Hero({
   overlayOpen?: boolean | undefined;
 }) {
   const reduce = Boolean(useReducedMotion());
-  const { active, inView, progress, sharedCanvasHostRef } = useScroll3D();
+  const { active, inViewRef, subscribeInView, progress, sharedCanvasHostRef } = useScroll3D();
 
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -377,7 +377,7 @@ export function Scene1Hero({
         }
         instance = handle;
         engineRef.current = handle;
-        handle.setInView(inView);
+        handle.setInView(inViewRef.current);
         handle.setProgress(progress.get());
         if (skipRequestedRef.current) {
           handle.skipAssembly();
@@ -401,10 +401,13 @@ export function Scene1Hero({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduce, active]);
 
-  // Pause rendering when hero leaves viewport
+  // Pause rendering when hero leaves viewport (subscription avoids React re-render on scroll boundary)
   useEffect(() => {
-    engineRef.current?.setInView(inView);
-  }, [inView]);
+    engineRef.current?.setInView(inViewRef.current);
+    return subscribeInView((nextInView) => {
+      engineRef.current?.setInView(nextInView);
+    });
+  }, [inViewRef, subscribeInView]);
 
   // Forward smoothed scroll progress to WebGL without React re-renders; track rest gate (< 0.06)
   // NOTE: programmatic scroll events do NOT trigger skipAssembly()!
@@ -852,8 +855,8 @@ export function Scene1Hero({
           <span className="flex h-7 w-4.5 justify-center rounded-full border border-foreground/60 pt-1">
             <motion.span
               className="h-1.5 w-0.5 rounded-full bg-pink"
-              animate={reduce ? { y: 0 } : { y: [0, 9, 0] }}
-              transition={{ repeat: Infinity, duration: 1.6 }}
+              animate={reduce || !atRest ? { y: 0 } : { y: [0, 9, 0] }}
+              transition={{ repeat: reduce || !atRest ? 0 : Infinity, duration: 1.6 }}
             />
           </span>
         </motion.a>

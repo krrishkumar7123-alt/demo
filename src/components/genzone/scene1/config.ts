@@ -193,7 +193,7 @@ export const DEFAULT_SCENE1_CONFIG: Scene1Config = {
       textParticles: 1100,
       orbitBurstParticles: SCENE1_WORDS_ENABLED || SCENE1_SHAPES_ENABLED ? 700 : 0,
       strands: 1,
-      maxDpr: 1.5,
+      maxDpr: 1.25,
       ribbonOctaves: 2,
       floorReflection: false,
     },
