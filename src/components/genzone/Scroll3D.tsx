@@ -198,11 +198,28 @@ export function Scroll3D({
   const reduceMotion = Boolean(useReducedMotion());
   const [isMobile, setIsMobile] = useState(false);
   const [inView, setInView] = useState(true);
+  const [posterRemoved, setPosterRemoved] = useState(false);
   const [trackEl, setTrackEl] = useState<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const emergeRef = useRef<HTMLDivElement | null>(null);
   const sharedCanvasHostRef = useRef<HTMLDivElement | null>(null);
   const trackTargetRef = useRef<HTMLElement | null>(null);
+
+  // Unmount poster completely once live WebGL canvas renders frame 1 and finishes its 400ms crossfade
+  useEffect(() => {
+    if (reduceMotion) return;
+    if (document.documentElement.dataset["scene1Poster"] === "done") {
+      setPosterRemoved(true);
+      return;
+    }
+    const onPosterDone = () => setPosterRemoved(true);
+    window.addEventListener("gz:scene1-poster-done", onPosterDone);
+    const safety = window.setTimeout(() => setPosterRemoved(true), 2200);
+    return () => {
+      window.removeEventListener("gz:scene1-poster-done", onPosterDone);
+      clearTimeout(safety);
+    };
+  }, [reduceMotion]);
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 767px)");
@@ -387,8 +404,8 @@ export function Scroll3D({
 
   return (
     <Scroll3DContext.Provider value={value}>
-      {/* Corridor poster backdrop (no black screen) sitting strictly BELOW z-[1] shared WebGL canvas */}
-      {!reduceMotion && (
+      {/* Corridor poster backdrop removed completely from DOM after live WebGL 400ms crossfade */}
+      {!reduceMotion && !posterRemoved && (
         <motion.div
           aria-hidden="true"
           data-scene1-backdrop="true"
@@ -413,13 +430,13 @@ export function Scroll3D({
           />
         </motion.div>
       )}
-      {/* Single shared fixed WebGL2 canvas host sitting strictly BEHIND DOM 3D tunnel panels (z-10) & hero copy (z-20) */}
+      {/* Single shared fixed WebGL2 canvas host using 100lvh so mobile URL bar toggles never resize/stretch canvas */}
       <div
         ref={sharedCanvasHostRef}
         id="gz-shared-webgl-host"
         data-scene1-canvas-host="true"
         aria-hidden="true"
-        className="scene1-canvas-host pointer-events-none fixed inset-0 z-[1] h-[100dvh] w-full"
+        className="scene1-canvas-host pointer-events-none fixed inset-x-0 top-0 z-[1] h-[100lvh] w-full"
       />
       {children}
     </Scroll3DContext.Provider>

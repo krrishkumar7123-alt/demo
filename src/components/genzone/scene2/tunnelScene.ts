@@ -19,6 +19,7 @@ import {
   createRightAngledBandsCanvas,
   createTrackSpotLightCanvas,
 } from "./corridorArt";
+import { SCENE1_AIR_DUST_ENABLED } from "../scene1/config";
 import type { TunnelBridgeState } from "./tunnelBridge";
 
 const DEG2RAD = Math.PI / 180;
@@ -169,7 +170,7 @@ const WALL_FRAG = /* glsl */ `
     float haze = smoothstep(0.55, 1.0, d) * 0.14;
     col = mix(col, vec3(0.08, 0.075, 0.085) + GOLD * 0.04, haze);
     if (uLowEnd < 0.5) {
-      float g = (hash12(floor(gl_FragCoord.xy * 0.65) + floor(uTime * 10.0)) - 0.5) * 0.024;
+      float g = (hash12(floor(gl_FragCoord.xy) + floor(mod(uTime, 120.0) * 10.0)) - 0.5) * 0.024;
       col += g;
     }
 
@@ -585,12 +586,11 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
       uTunnelAlpha: { value: 0 },
       uProgress: { value: 0 },
     },
-    transparent: true,
+    transparent: false,
     depthTest: true,
-    depthWrite: false,
+    depthWrite: true,
     cullFace: false,
   });
-  beamProgram.setBlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const beamMesh = new Mesh(gl, { geometry: beamGeo, program: beamProgram });
   beamMesh.frustumCulled = false;
   beamMesh.renderOrder = 1;
@@ -638,6 +638,8 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
 
   const decalPrograms: Program[] = [];
   for (const prop of props) {
+    // Omit translucent overhead spotlight cone quads on mobile/low-end so no horizontal halo bars ghost the ceiling
+    if (lowEnd && prop.tex === spotTex) continue;
     const prog = new Program(gl, {
       vertex: DECAL_VERT,
       fragment: DECAL_FRAG,
@@ -695,6 +697,7 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
   const dustMesh = new Mesh(gl, { mode: gl.POINTS, geometry: dustGeo, program: dustProgram });
   dustMesh.frustumCulled = false;
   dustMesh.renderOrder = 5;
+  dustMesh.visible = SCENE1_AIR_DUST_ENABLED;
   dustMesh.setParent(scene);
 
   let lastFov = 0;

@@ -79,6 +79,7 @@ const SHARED_GLSL = /* glsl */ `
   uniform float uFarScreenEnabled;
   uniform float uFarScreenBright;
   uniform float uFloorReflection;
+  uniform float uLowEnd;
 
   float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -121,14 +122,15 @@ const SHARED_GLSL = /* glsl */ `
   }
 
   vec3 triDither(vec2 fragCoord, float timeSec) {
-    float n1 = hash12(fragCoord + fract(timeSec) * 19.3);
-    float n2 = hash12(fragCoord * 1.13 + vec2(17.1, 31.7) + fract(timeSec) * 7.1);
-    return vec3((n1 + n2 - 1.0) * (1.2 / 255.0));
+    vec2 ip = floor(fragCoord);
+    float n1 = hash12(ip + fract(timeSec) * 19.3);
+    float n2 = hash12(ip + vec2(17.1, 31.7) + fract(timeSec) * 7.1);
+    return vec3((n1 + n2 - 1.0) * (1.0 / 255.0));
   }
 
-  // Domain-warped silky aurora ribbon evaluation: layered smooth Gaussian veils, strictly palette stops
+  // Wrap time safely so Android GPUs never lose float mantissa precision after long uptime
   vec3 evalSilkRibbon(vec2 flowUv, float d, float dofBlur, float speedMul, float sideBias) {
-    float t = uTime * uRibbonSpeed * speedMul;
+    float t = mod(uTime, 120.0) * uRibbonSpeed * speedMul;
     vec2 warpedUv = vec2(flowUv.x * 0.92, flowUv.y * 0.68);
     vec2 q = vec2(
       fbm(warpedUv + vec2(t * 0.7, -t * 0.28), uOctaves),
@@ -238,9 +240,12 @@ const CORRIDOR_WALL_FRAG = /* glsl */ `
     float fogT = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
     lit = mix(lit, uCharcoalDark * 0.92, clamp(fogT * 0.88, 0.0, 0.92));
 
-    // Fine static/slow grain (3-5% luminance modulation) + triangular anti-banding dither
-    float grain = (hash12(floor(gl_FragCoord.xy * 0.75) + floor(uTime * 6.0) * 0.0) - 0.5) * uGrainOpacity;
-    lit += grain + triDither(gl_FragCoord.xy, uTime);
+    // Integer-pixel grain on desktop only (mobile avoids screen-space beat/scanlines on high-DPR displays)
+    if (uLowEnd < 0.5) {
+      float grain = (hash12(floor(gl_FragCoord.xy)) - 0.5) * uGrainOpacity;
+      lit += grain;
+    }
+    lit += triDither(gl_FragCoord.xy, uTime);
     lit *= mix(0.42, 1.0, uFocus) * uBrightness;
 
     float a = clamp(uAlpha, 0.0, 1.0);
@@ -289,8 +294,11 @@ const CORRIDOR_CEILING_FRAG = /* glsl */ `
     float fogT = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
     lit = mix(lit, uCharcoalDark * 0.88, clamp(fogT * 0.9, 0.0, 0.92));
 
-    float grain = (hash12(floor(gl_FragCoord.xy * 0.75)) - 0.5) * uGrainOpacity;
-    lit += grain + triDither(gl_FragCoord.xy, uTime);
+    if (uLowEnd < 0.5) {
+      float grain = (hash12(floor(gl_FragCoord.xy)) - 0.5) * uGrainOpacity;
+      lit += grain;
+    }
+    lit += triDither(gl_FragCoord.xy, uTime);
     lit *= mix(0.42, 1.0, uFocus) * uBrightness;
 
     float a = clamp(uAlpha, 0.0, 1.0);
@@ -353,8 +361,11 @@ const CORRIDOR_FLOOR_FRAG = /* glsl */ `
     float fogT = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
     lit = mix(lit, uCharcoalDark * 0.9, clamp(fogT * 0.88, 0.0, 0.92));
 
-    float grain = (hash12(floor(gl_FragCoord.xy * 0.75)) - 0.5) * uGrainOpacity;
-    lit += grain + triDither(gl_FragCoord.xy, uTime);
+    if (uLowEnd < 0.5) {
+      float grain = (hash12(floor(gl_FragCoord.xy)) - 0.5) * uGrainOpacity;
+      lit += grain;
+    }
+    lit += triDither(gl_FragCoord.xy, uTime);
     lit *= mix(0.42, 1.0, uFocus) * uBrightness;
 
     float a = clamp(uAlpha, 0.0, 1.0);
@@ -753,6 +764,7 @@ export function createCorridorScene(
     uFarScreenEnabled: { value: cfg.flags.farScreenEnabled ? 1 : 0 },
     uFarScreenBright: { value: cfg.corridor.farScreenBrightness },
     uFloorReflection: { value: cfg.tiers[curTier].floorReflection ? 1 : 0 },
+    uLowEnd: { value: curTier === "mobile" || curTier === "fallback" ? 1 : 0 },
   });
 
   const leftWallGeo = buildSurfaceSliceGeometry(gl, 0, [-1, -1], [-1, 1], 18);
@@ -810,6 +822,7 @@ export function createCorridorScene(
 
   const beamGeo = buildBeamsGeometry(gl, curTier === "mobile" ? 7 : 11);
   geometries.push(beamGeo);
+  // Opaque depth-writing beams eliminate overlapping translucent ceiling ghost bands
   const beamProgram = new Program(gl, {
     vertex: BEAM_VERT,
     fragment: BEAM_FRAG,
@@ -824,12 +837,11 @@ export function createCorridorScene(
       uBrightness: { value: 1 },
       uAlpha: { value: 1 },
     },
-    transparent: true,
+    transparent: false,
     depthTest: true,
-    depthWrite: false,
+    depthWrite: true,
     cullFace: false,
   });
-  beamProgram.setBlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const beamMesh = new Mesh(gl, { geometry: beamGeo, program: beamProgram });
   beamMesh.frustumCulled = false;
   beamMesh.renderOrder = 1;
@@ -838,14 +850,14 @@ export function createCorridorScene(
   const quadGeo = buildUnitQuadGeometry(gl);
   geometries.push(quadGeo);
 
-  // Sparse wall architectural line-art decals (zero text)
-  const decalPrograms: Array<{ prog: Program; mesh: Mesh }> = [];
+  // Sparse wall architectural line-art decals (zero text; spot overlays hidden on mobile tier)
+  const decalPrograms: Array<{ prog: Program; mesh: Mesh; isSpot: boolean }> = [];
   const decalSpecs = [
-    { tex: globeTex, side: -1, depth: 0.14, cx: 0, cy: 0.56, w: 0.24, h: 0.28, tint: cyanRgb, gain: 0.26 },
-    { tex: bandsTex, side: 1, depth: 0.22, cx: 0, cy: -0.05, w: 0.78, h: 0.88, tint: violetRgb, gain: 0.35 },
-    { tex: globeTex, side: 1, depth: 0.44, cx: 0, cy: 0.58, w: 0.21, h: 0.24, tint: pinkRgb, gain: 0.24 },
-    { tex: spotTex, side: 0, depth: 0.22, cx: -0.18, cy: 0.60, w: 0.34, h: 0.56, tint: yellowRgb, gain: 0.58 },
-    { tex: spotTex, side: 0, depth: 0.50, cx: 0.18, cy: 0.60, w: 0.32, h: 0.54, tint: orangeRgb, gain: 0.54 },
+    { tex: globeTex, side: -1, depth: 0.14, cx: 0, cy: 0.56, w: 0.24, h: 0.28, tint: cyanRgb, gain: 0.26, isSpot: false },
+    { tex: bandsTex, side: 1, depth: 0.22, cx: 0, cy: -0.05, w: 0.78, h: 0.88, tint: violetRgb, gain: 0.35, isSpot: false },
+    { tex: globeTex, side: 1, depth: 0.44, cx: 0, cy: 0.58, w: 0.21, h: 0.24, tint: pinkRgb, gain: 0.24, isSpot: false },
+    { tex: spotTex, side: 0, depth: 0.22, cx: -0.18, cy: 0.60, w: 0.34, h: 0.56, tint: yellowRgb, gain: 0.58, isSpot: true },
+    { tex: spotTex, side: 0, depth: 0.50, cx: 0.18, cy: 0.60, w: 0.32, h: 0.54, tint: orangeRgb, gain: 0.54, isSpot: true },
   ];
   for (const sp of decalSpecs) {
     const prog = new Program(gl, {
@@ -878,7 +890,7 @@ export function createCorridorScene(
     mesh.frustumCulled = false;
     mesh.renderOrder = 2;
     mesh.setParent(scene);
-    decalPrograms.push({ prog, mesh });
+    decalPrograms.push({ prog, mesh, isSpot: sp.isSpot });
   }
 
   // Far-end dim glowing screen / portal (never competes with centered GENZONE logo)
@@ -966,6 +978,8 @@ export function createCorridorScene(
     ...decalPrograms.map((d) => d.prog),
     ...hazeEntries.map((h) => h.prog),
   ];
+  const highpFmt = gl.getShaderPrecisionFormat?.(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+  const hasHighp = !highpFmt || highpFmt.precision >= 16;
   const programsValid = allPrograms.every((p) => Boolean(p.uniformLocations));
   let lastAspect = 0;
 
@@ -998,8 +1012,8 @@ export function createCorridorScene(
       camera.position.set(params.pointerNormX * (isMobile ? 0 : 18), params.pointerNormY * (isMobile ? 0 : 12), baseZ - breatheZ - dollyZ);
       camera.rotation.set(camPitch, -camYaw, 0);
 
-      const octs = isMobile ? 2 : cfg.tiers[curTier].ribbonOctaves;
-      const speed = isMobile || qualityMode !== "full" ? 0.002 : cfg.corridor.ribbonScrollSpeed;
+      const octs = !hasHighp ? 1 : isMobile ? 2 : cfg.tiers[curTier].ribbonOctaves;
+      const speed = isMobile || !hasHighp || qualityMode !== "full" ? 0 : cfg.corridor.ribbonScrollSpeed;
       const ribbonOp = isMobile ? cfg.corridor.ribbonOpacityMobile : cfg.corridor.ribbonOpacityDesktop;
       const floorRefl =
         !isMobile && qualityMode !== "no-reflection" && cfg.tiers[curTier].floorReflection ? 1 : 0;
@@ -1012,16 +1026,20 @@ export function createCorridorScene(
         u["uOctaves"]!.value = octs;
         u["uFlare"]!.value = params.flare;
         u["uFocus"]!.value = params.focus;
-        u["uBrightness"]!.value = 1;
-        u["uAlpha"]!.value = params.corridorAlpha;
+        u["uBrightness"]!.value = params.corridorAlpha;
+        u["uAlpha"]!.value = 1;
         u["uFarScreenEnabled"]!.value = params.farScreenEnabled ? 1 : 0;
         u["uFloorReflection"]!.value = floorRefl;
+        u["uLowEnd"]!.value = isMobile ? 1 : 0;
       }
 
       beamProgram.uniforms["uFocus"]!.value = params.focus;
-      beamProgram.uniforms["uAlpha"]!.value = params.corridorAlpha;
+      beamProgram.uniforms["uBrightness"]!.value = params.corridorAlpha;
+      beamProgram.uniforms["uAlpha"]!.value = 1;
 
-      for (const { prog } of decalPrograms) {
+      for (const { prog, mesh, isSpot } of decalPrograms) {
+        mesh.visible = !(isMobile && isSpot);
+        if (!mesh.visible) continue;
         prog.uniforms["uFocus"]!.value = params.focus;
         prog.uniforms["uAlpha"]!.value = params.corridorAlpha;
       }
@@ -1033,8 +1051,9 @@ export function createCorridorScene(
         farScreenProgram.uniforms["uAlpha"]!.value = params.corridorAlpha;
       }
 
-      hazeEntries.forEach(({ prog, mesh, idx }) => {
-        mesh.visible = !isMobile || idx === 0;
+      // On mobile tier, omit volumetric haze cones completely to avoid horizontal band ghosting
+      hazeEntries.forEach(({ prog, mesh }) => {
+        mesh.visible = !isMobile;
         if (!mesh.visible) return;
         prog.uniforms["uTime"]!.value = params.tSec;
         prog.uniforms["uAlpha"]!.value = params.corridorAlpha;

@@ -59,6 +59,19 @@ html [data-scene2-section] .s2-graffiti > * {
     linear-gradient(180deg, #0b0b0e 0%, #101014 55%, #15151a 100%);
 }
 
+/* Clear inline pre-paint poster background once WebGL crossfade finishes so no ghost layer sits under canvas */
+html[data-scene1-poster="done"],
+html[data-scene1-poster="done"] body {
+  background-image: none !important;
+  background-color: #0b0b0e !important;
+}
+
+/* Ensure WebGL host is never blurred or CSS-scaled */
+.scene1-canvas-host {
+  transform: none;
+  filter: none;
+}
+
 /* Smooth 400ms poster -> live WebGL corridor crossfade once frame 1 renders */
 html[data-scene1="assembling"] .scene1-canvas-host {
   opacity: 0;

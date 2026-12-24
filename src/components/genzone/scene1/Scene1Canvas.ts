@@ -276,6 +276,7 @@ export async function mountScene1Engine(
     alpha: true,
     antialias: true,
     depth: true,
+    preserveDrawingBuffer: false,
     dpr: Math.min(window.devicePixelRatio || 1, cfg.tiers[tier].maxDpr),
     webgl: 2,
     powerPreference: "high-performance",
@@ -304,7 +305,7 @@ export async function mountScene1Engine(
   const scene = new Transform();
   const corridor = createCorridorScene(gl, cfg, tier);
   // Reuse the EXACT same WebGL2 renderer & context for Scene 2's 3D tunnel (never a second WebGL context)
-  const tunnel = createTunnelScene(gl, tunnelBridge.state.lowEnd);
+  const tunnel = createTunnelScene(gl, tunnelBridge.state.lowEnd || window.innerWidth < 768);
 
   const posterMode =
     typeof window !== "undefined" &&
@@ -1182,10 +1183,37 @@ export async function mountScene1Engine(
   canvas.addEventListener("webglcontextrestored", handleContextRestored);
   document.addEventListener("visibilitychange", handleVisibility);
 
-  const onResize = () => updateViewportMetrics();
+  let posterDoneTimer: ReturnType<typeof setTimeout> | null = null;
+  let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastSizedW = 0;
+  let lastSizedH = 0;
+
+  const scheduleViewportUpdate = (force = false) => {
+    const nextW = container.clientWidth || window.innerWidth || 1440;
+    const nextH = container.clientHeight || window.innerHeight || 900;
+    // Ignore mobile browser URL-bar height-only jitters (< 16% height change with unchanged width)
+    if (
+      !force &&
+      lastSizedW > 0 &&
+      nextW < 768 &&
+      Math.abs(nextW - lastSizedW) < 4 &&
+      Math.abs(nextH - lastSizedH) < lastSizedH * 0.16
+    ) {
+      return;
+    }
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      resizeTimer = null;
+      updateViewportMetrics();
+      lastSizedW = vw;
+      lastSizedH = vh;
+    }, 120);
+  };
+
+  const onResize = () => scheduleViewportUpdate(false);
   window.addEventListener("resize", onResize);
   const resizeObserver =
-    typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => updateViewportMetrics()) : null;
+    typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => scheduleViewportUpdate(false)) : null;
   resizeObserver?.observe(container);
 
   const checkProgram = (p: Program) => Boolean(p.uniformLocations);
@@ -1208,6 +1236,8 @@ export async function mountScene1Engine(
   }
 
   updateViewportMetrics();
+  lastSizedW = vw;
+  lastSizedH = vh;
 
   // Render live architectural corridor IMMEDIATELY (no instant air dust dots when SCENE1_AIR_DUST_ENABLED is false)
   if (!options.skipInitialAssembly && cfg.flags.airDustEnabled) {
@@ -1276,7 +1306,8 @@ export async function mountScene1Engine(
       const rawExplodeT = clamp((smoothProgress - cfg.timeline.explodeStart) / explodeSpan, 0, 1);
       // Drive explosion strictly from hero timeline (0.12..0.55) so crossing revealStart never re-triggers a second burst
       const explodeT = rawExplodeT;
-      const postFade = 1 - smoothstep(cfg.timeline.revealStart + 0.08, 0.94, smoothProgress);
+      // Dissolve all burst particles cleanly before Scene 2 tunnel opens so zero air specks remain in tunnel
+      const postFade = 1 - smoothstep(cfg.timeline.revealStart - 0.12, cfg.timeline.revealStart + 0.04, smoothProgress);
       const settleSpan = Math.max(0.01, cfg.timeline.settleEnd - cfg.timeline.settleStart);
       const settleLocal = clamp((smoothProgress - cfg.timeline.settleStart) / settleSpan, 0, 1);
       const settlePulse =
@@ -1294,7 +1325,8 @@ export async function mountScene1Engine(
       corridorFocus = options.skipInitialAssembly || posterMode ? 1 : smoothstep(0.12, 0.96, assemble);
       corridorDolly = clamp(settleLocal * 0.14 + explodeT * 0.86, 0, 1);
       corridorFlare = Math.sin(explodeT * Math.PI) * 0.85;
-      corridorAlpha = posterMode ? 1 : 1 - smoothstep(cfg.timeline.revealStart + 0.02, cfg.timeline.revealStart + 0.30, smoothProgress);
+      // Dim Scene 1 corridor smoothly toward charcoal right up to handoff so Scene 2 takes over as a single corridor (no double-beam ghosting)
+      corridorAlpha = posterMode ? 1 : 1 - smoothstep(cfg.timeline.revealStart - 0.06, cfg.timeline.revealStart + 0.01, smoothProgress);
 
       // Only advance the assembly clock once real logo particle buffers are uploaded
       // AND after the first logo frame has actually rendered at assemble = 0!
@@ -1449,14 +1481,13 @@ export async function mountScene1Engine(
       }
     }
 
-    // Single shared WebGL2 frame:
-    // 1. Scene 2 tunnel renders underneath once revealStart starts
-    // 2. Scene 1 corridor renders in front during 0..revealStart and smoothly crossfades away across revealStart..revealEnd
-    // 3. Hero logo + particles scatter through the corridor on top with clear depth separation
+    // Single shared WebGL2 frame (guaranteed full clear every frame, preserveDrawingBuffer: false):
+    // Strictly ONE 3D corridor renders per frame — never stack Scene 1 + Scene 2 beams/walls together!
     gl.depthMask(true);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    if (!posterMode && tunnelActive && smoothProgress >= cfg.timeline.revealStart - 0.02) {
-      const tunnelIn = smoothstep(cfg.timeline.revealStart - 0.02, cfg.timeline.revealStart + 0.06, smoothProgress);
+    const useScene2Tunnel = !posterMode && tunnelActive && smoothProgress >= cfg.timeline.revealStart + 0.01;
+    if (useScene2Tunnel) {
+      const tunnelIn = smoothstep(cfg.timeline.revealStart + 0.01, cfg.timeline.revealStart + 0.09, smoothProgress);
       const tunnelOut = 1 - smoothstep(0.91, 0.96, tb.p);
       const tunnelAlpha = tunnelIn * tunnelOut;
       const dpr = Math.min(window.devicePixelRatio || 1, cfg.tiers[tier].maxDpr);
@@ -1465,33 +1496,36 @@ export async function mountScene1Engine(
         gl.depthMask(true);
         gl.clear(gl.DEPTH_BUFFER_BIT);
       }
+    } else if (heroActive && cfg.corridor.enabled && corridorAlpha > 0.004) {
+      corridor.render(renderer, {
+        vw,
+        vh,
+        tSec,
+        dollyT: corridorDolly,
+        breatheT: tSec,
+        pointerNormX,
+        pointerNormY,
+        focus: corridorFocus,
+        flare: corridorFlare,
+        corridorAlpha,
+        farScreenEnabled: cfg.flags.farScreenEnabled,
+      });
+      gl.depthMask(true);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
     }
-    if (heroActive) {
-      if (cfg.corridor.enabled && corridorAlpha > 0.004) {
-        corridor.render(renderer, {
-          vw,
-          vh,
-          tSec,
-          dollyT: corridorDolly,
-          breatheT: tSec,
-          pointerNormX,
-          pointerNormY,
-          focus: corridorFocus,
-          flare: corridorFlare,
-          corridorAlpha,
-          farScreenEnabled: cfg.flags.farScreenEnabled,
-        });
-        gl.depthMask(true);
-        gl.clear(gl.DEPTH_BUFFER_BIT);
-      }
-      if (!posterMode) {
-        renderer.render({ scene, camera, clear: false });
-      }
+    if (heroActive && !posterMode && (!useScene2Tunnel || smoothProgress < cfg.timeline.revealStart + 0.05)) {
+      renderer.render({ scene, camera, clear: false });
     }
 
     if (!firstFrameRendered) {
       firstFrameRendered = true;
       document.documentElement.setAttribute("data-scene1-canvas", "ready");
+      if (!posterMode) {
+        posterDoneTimer = setTimeout(() => {
+          document.documentElement.setAttribute("data-scene1-poster", "done");
+          window.dispatchEvent(new Event("gz:scene1-poster-done"));
+        }, cfg.corridor.posterCrossfadeMs + 40);
+      }
       try {
         performance.mark("scene1:first-rendered-frame");
       } catch {
@@ -1635,12 +1669,15 @@ export async function mountScene1Engine(
     dispose() {
       disposed = true;
       cancelAnimationFrame(rafId);
+      if (posterDoneTimer) clearTimeout(posterDoneTimer);
+      if (resizeTimer) clearTimeout(resizeTimer);
       window.removeEventListener("resize", onResize);
       resizeObserver?.disconnect();
       canvas.removeEventListener("webglcontextlost", handleContextLost);
       canvas.removeEventListener("webglcontextrestored", handleContextRestored);
       document.removeEventListener("visibilitychange", handleVisibility);
       document.documentElement.removeAttribute("data-scene1-canvas");
+      document.documentElement.removeAttribute("data-scene1-poster");
       clearWordMeshes();
       corridor.dispose();
       tunnel.dispose();

@@ -132,8 +132,8 @@ function TunnelGraffitiTag({
 
   const colorHex = accent === "pink" ? "#e48e44" : accent === "lime" ? "#24ccda" : "#d43888";
   const zPos = -depthFrac * L;
-  const xPos = side === "left" ? -roomHalfW + 1.5 : roomHalfW - 1.5;
-  const rotY = side === "left" ? 90 : -90;
+  const xPos = side === "left" ? -roomHalfW + (portrait ? 24 : 1.5) : roomHalfW - (portrait ? 24 : 1.5);
+  const rotY = side === "left" ? (portrait ? 66 : 90) : portrait ? -66 : -90;
   const widthPx = portrait ? (isPrimary ? 275 : 240) : isPrimary ? 460 : 380;
 
   return (
@@ -253,8 +253,11 @@ function TunnelWallBay({
   });
 
   const theme = BAY_ACCENTS[placement.accent];
-  const xWall = placement.wall === "left" ? -roomHalfW + 1.5 : roomHalfW - 1.5;
-  const rotY = placement.wall === "left" ? 90 : -90;
+  const xWall =
+    placement.wall === "left"
+      ? -roomHalfW + (portrait ? roomHalfW * 0.22 : 1.5)
+      : roomHalfW - (portrait ? roomHalfW * 0.22 : 1.5);
+  const rotY = placement.wall === "left" ? (portrait ? 64 : 90) : portrait ? -64 : -90;
   const bayWidth = Math.max(geom.upperWidthPx, geom.lowerWidthPx);
   const centerOnlyUpper = index === 3 && messages.length === 0;
 

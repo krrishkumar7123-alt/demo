@@ -40,6 +40,8 @@
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   transform-style: preserve-3d;
+  will-change: transform;
+  -webkit-font-smoothing: antialiased;
   background: transparent;
   border: 0;
 }
@@ -149,6 +151,8 @@
 .s2-graffiti {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  will-change: transform;
+  -webkit-font-smoothing: antialiased;
   background: transparent;
   border: 0;
 }
